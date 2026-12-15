@@ -1,0 +1,26 @@
+# Local workspace state & scratch (repo-governance)
+.local/
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# CUDA / native build artifacts
+*.so
+*.o
+*.a
+*.ptx
+*.cubin
+
+# Experiment outputs & weights
+*.safetensors
+*.bin
+*.pt
+*.gguf

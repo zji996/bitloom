@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 440" width="1160" height="440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="100%" stop-color="#111936"/>
+    </linearGradient>
+    <linearGradient id="barGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="barCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="barGreen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="barPurple" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1160" height="440" rx="16" fill="url(#bg2)"/>
+  <rect x="1" y="1" width="1158" height="438" rx="15" fill="none" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="32" y="38" fill="#f8fafc" font-size="20" font-weight="700">BitLoom 基准实测总览 — 精度帕累托 × 原生 vLLM 吞吐 × 跨代算力释放阶梯</text>
+  <text x="32" y="59" fill="#94a3b8" font-size="12.5">Measured on Dual Ampere SM86 20GB (vLLM 0.34.0 V1 + CUDA Graph) &amp; Qwen3.5-4B / 0.8B</text>
+
+  <!-- LEFT PANEL: Precision vs BPW (KL Divergence, lower is better) -->
+  <rect x="28" y="78" width="538" height="334" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.4"/>
+  <text x="46" y="104" fill="#fbbf24" font-size="14" font-weight="700">A. Qwen3.5-4B 实测精度 vs 位宽（KL 散度越低越好 ↓）</text>
+  <text x="46" y="122" fill="#94a3b8" font-size="11">同体量下 BitLoom escape_int7 的 KL 比 NVFP4 低 3.1×，且以 5.09 bpw 反超 6.01 bpw 满 INT6</text>
+
+  <!-- Axes -->
+  <line x1="92" y1="145" x2="92" y2="352" stroke="#475569" stroke-width="1.5"/>
+  <line x1="92" y1="352" x2="536" y2="352" stroke="#475569" stroke-width="1.5"/>
+  <!-- Gridlines -->
+  <line x1="92" y1="165" x2="536" y2="165" stroke="#1e293b" stroke-dasharray="4,4"/>
+  <line x1="92" y1="227" x2="536" y2="227" stroke="#1e293b" stroke-dasharray="4,4"/>
+  <line x1="92" y1="290" x2="536" y2="290" stroke="#1e293b" stroke-dasharray="4,4"/>
+
+  <!-- Y labels (KL: 0.06 top=165, 0.04=227, 0.02=290, 0.00=352) -->
+  <text x="84" y="169" fill="#94a3b8" font-size="10.5" text-anchor="end">0.06</text>
+  <text x="84" y="231" fill="#94a3b8" font-size="10.5" text-anchor="end">0.04</text>
+  <text x="84" y="294" fill="#94a3b8" font-size="10.5" text-anchor="end">0.02</text>
+  <text x="84" y="356" fill="#94a3b8" font-size="10.5" text-anchor="end">0.00</text>
+  <text x="48" y="255" fill="#cbd5e1" font-size="11" transform="rotate(-90 48 255)" text-anchor="middle">KL Mean (↓)</text>
+
+  <!-- X labels (BPW: 4.2=100 .. 6.2=520 => x = 100 + (bpw-4.2)*210) -->
+  <text x="163" y="370" fill="#94a3b8" font-size="10.5" text-anchor="middle">4.5 bpw</text>
+  <text x="268" y="370" fill="#94a3b8" font-size="10.5" text-anchor="middle">5.0 bpw</text>
+  <text x="373" y="370" fill="#94a3b8" font-size="10.5" text-anchor="middle">5.5 bpw</text>
+  <text x="478" y="370" fill="#94a3b8" font-size="10.5" text-anchor="middle">6.0 bpw</text>
+  <text x="314" y="392" fill="#cbd5e1" font-size="11" text-anchor="middle">物理平均位宽 (bits per weight, ↓ 更省显存/更快)</text>
+
+  <!-- Pareto curve connecting BitLoom points -->
+  <!-- t0.12 (4.73, 0.0211) -> (211, 286); t0.15 (4.91, 0.0198) -> (249, 290); t0.18 (5.09, 0.0169) -> (287, 299); t0.22 (5.33, 0.0145) -> (337, 307) -->
+  <polyline points="211,286 249,290 287,299 337,307" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+
+  <!-- NVFP4 point: bpw=4.50 -> x=163, KL=0.0522 -> y = 352 - (0.0522/0.06)*187 = 189 -->
+  <circle cx="163" cy="189" r="8" fill="#ef4444" stroke="#fecaca" stroke-width="2"/>
+  <text x="177" y="185" fill="#fca5a5" font-size="11.5" font-weight="700">NVFP4 E2M1 g16</text>
+  <text x="177" y="201" fill="#f87171" font-size="10.5">4.50 bpw · KL 0.0522 (+0.173 PPL)</text>
+
+  <!-- RTN INT6 point: bpw=6.01 -> x=480, KL=0.0177 -> y = 352 - (0.0177/0.06)*187 = 297 -->
+  <rect x="473" y="290" width="14" height="14" rx="3" fill="#64748b" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="480" y="280" fill="#cbd5e1" font-size="11" font-weight="700" text-anchor="middle">定长 RTN INT6</text>
+  <text x="480" y="321" fill="#94a3b8" font-size="10" text-anchor="middle">6.01 bpw · KL 0.0177</text>
+
+  <!-- BitLoom points -->
+  <circle cx="211" cy="286" r="5.5" fill="#f59e0b"/>
+  <circle cx="249" cy="290" r="6" fill="#f59e0b"/>
+  <circle cx="287" cy="299" r="9.5" fill="#fbbf24" stroke="#fef3c7" stroke-width="2.5"/>
+  <circle cx="337" cy="307" r="6" fill="#34d399"/>
+
+  <!-- Gold callout -->
+  <rect x="200" y="218" width="236" height="54" rx="8" fill="#451a03" stroke="#fbbf24" stroke-width="1.4"/>
+  <text x="212" y="237" fill="#fde68a" font-size="11.5" font-weight="700">★ BitLoom Gold (escape_int7 esc6)</text>
+  <text x="212" y="253" fill="#fef3c7" font-size="10.5">t=0.18: 5.09 bpw · KL 0.0169 (3.1× 优于 NVFP4)</text>
+  <text x="212" y="266" fill="#34d399" font-size="10">0.8B 实测 FP8-LUT ±120: 25.765 dB (+0.094 vs esc8)</text>
+  <line x1="287" y1="272" x2="287" y2="288" stroke="#fbbf24" stroke-width="1.5"/>
+
+  <text x="348" y="312" fill="#6ee7b7" font-size="10">t=0.22 (5.33 bpw, ΔPPL -0.002)</text>
+
+  <!-- RIGHT TOP PANEL: Qwen3.5-4B Real vLLM 0.34.0 Decode B=1 -->
+  <rect x="584" y="78" width="548" height="178" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.4"/>
+  <text x="602" y="103" fill="#38bdf8" font-size="14" font-weight="700">B. Qwen3.5-4B 原生 vLLM 0.34.0 Decode B=1（SM86 双卡实测）</text>
+  <text x="602" y="120" fill="#94a3b8" font-size="11">单卡 BitLoom (118.7 tok/s) 超越双卡 BF16 (116.3 tok/s) · 业务回归 7/7 通过 · 显存降 35%</text>
+
+  <!-- Bars: max 190 tok/s -> width 310px (scale 1.63 px/tok/s), start x=748 -->
+  <text x="740" y="148" fill="#94a3b8" font-size="11.5" text-anchor="end">BF16 TP=1 (7.94G)</text>
+  <rect x="748" y="135" width="117" height="18" rx="4" fill="#475569"/>
+  <text x="873" y="149" fill="#cbd5e1" font-size="11.5" font-weight="700">71.9 tok/s (1.00×)</text>
+
+  <text x="740" y="176" fill="#94a3b8" font-size="11.5" text-anchor="end">BF16 TP=2 (4.06G/卡)</text>
+  <rect x="748" y="163" width="190" height="18" rx="4" fill="#64748b"/>
+  <text x="946" y="177" fill="#e2e8f0" font-size="11.5" font-weight="700">116.3 tok/s</text>
+
+  <text x="740" y="204" fill="#fde68a" font-size="11.5" font-weight="700" text-anchor="end">BitLoom TP=1 (5.29G)</text>
+  <rect x="748" y="191" width="194" height="18" rx="4" fill="url(#barGold)"/>
+  <text x="950" y="205" fill="#fde68a" font-size="11.5" font-weight="700">118.7 tok/s (1.65× ★超双卡BF16)</text>
+
+  <text x="740" y="232" fill="#7dd3fc" font-size="11.5" font-weight="700" text-anchor="end">BitLoom TP=2 (2.62G/卡)</text>
+  <rect x="748" y="219" width="285" height="18" rx="4" fill="url(#barCyan)"/>
+  <text x="1041" y="233" fill="#7dd3fc" font-size="11.5" font-weight="700">174.7 tok/s (1.50×)</text>
+
+  <!-- RIGHT BOTTOM PANEL: Unlocked Compute Priority Ladder (Modern GPUs) -->
+  <rect x="584" y="268" width="548" height="144" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.4"/>
+  <text x="602" y="293" fill="#c084fc" font-size="14" font-weight="700">C. BF16 半速受限架构（Ada SM89 / Blackwell SM120）算力释放阶梯</text>
+  <text x="602" y="310" fill="#94a3b8" font-size="11">同一份物理权重在 M ≥ 48 自动切换寄存器输出格式，规避 BF16→FP32 半速瓶颈</text>
+
+  <!-- 3 bars: 1x, 4x, 8x relative compute -->
+  <text x="774" y="337" fill="#94a3b8" font-size="11" text-anchor="end">半速 BF16→FP32 基线</text>
+  <rect x="782" y="325" width="42" height="16" rx="4" fill="#ef4444"/>
+  <text x="832" y="338" fill="#fca5a5" font-size="11">1× 相对算力（仅用于 Decode 访存受限阶段）</text>
+
+  <text x="774" y="365" fill="#6ee7b7" font-size="11" font-weight="700" text-anchor="end">BitLoom Prefill · FP8/FP6</text>
+  <rect x="782" y="353" width="168" height="16" rx="4" fill="url(#barGreen)"/>
+  <text x="958" y="366" fill="#6ee7b7" font-size="11" font-weight="700">4× 未受限算力（0-ULP 直出 FP8 E4M3）</text>
+
+  <text x="774" y="393" fill="#d8b4fe" font-size="11" font-weight="700" text-anchor="end">qat_mxfp4 Prefill · mxf4</text>
+  <rect x="782" y="381" width="262" height="16" rx="4" fill="url(#barPurple)"/>
+  <text x="1052" y="394" fill="#e9d5ff" font-size="11" font-weight="700">8× 原生算力</text>
+</svg>

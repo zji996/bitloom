@@ -1,0 +1,46 @@
+{
+  "format_version": "0.1",
+  "quant_method": "bitloom",
+  "activation_dtype": "bf16",
+  "online_packing": false,
+  "default_layer_spec": {
+    "primitive": "escape_int6",
+    "logical_bits": 7,
+    "scale_granularity": "per_channel",
+    "k_group": 256,
+    "sinq_absorbed": true,
+    "use_hadamard": false,
+    "escape_value_bits": 8
+  },
+  "layer_overrides": {
+    "lm_head": {
+      "primitive": "bitmap_bf16_fp8",
+      "logical_bits": 16,
+      "scale_granularity": "per_channel",
+      "k_group": 256,
+      "sinq_absorbed": false,
+      "use_hadamard": false
+    },
+    "router": {
+      "primitive": "bitmap_bf16_fp8",
+      "logical_bits": 16,
+      "scale_granularity": "per_channel",
+      "k_group": 256,
+      "sinq_absorbed": false,
+      "use_hadamard": false
+    }
+  },
+  "super_expert_policy": {
+    "enabled": true,
+    "max_super_experts_per_layer": 4,
+    "quantize_shared_experts": true,
+    "super_expert_primitive": "bitmap_bf16_fp8",
+    "super_expert_indices": {}
+  },
+  "metadata": {
+    "recipe": "ampere_moe_super_expert_wxa16",
+    "target_hardware": "2x RTX 3080 20GB (SM86, low-concurrency private serving)",
+    "selection_metric": "sensitivity_w_i_not_frequency",
+    "target_escape_rate": 0.18
+  }
+}

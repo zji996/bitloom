@@ -1,0 +1,1285 @@
+diff --git a/vllm/config/engram.py b/vllm/config/engram.py
+index d4e8895..07af7a6 100644
+--- a/vllm/config/engram.py
++++ b/vllm/config/engram.py
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ 
+-from typing import TYPE_CHECKING, Self
++from typing import TYPE_CHECKING, Any, Self
+ 
+ from pydantic import model_validator
+ 
+@@ -17,14 +17,38 @@ _NGRAM_LAYER_FIELDS = {
+     "DeepseekV41ForCausalLM": "engram_layer_ids",
+     "Qwen4ExpForCausalLM": "ple_layer_ids",
+     "Qwen4ExpForConditionalGeneration": "ple_layer_ids",
++    "Qwen4MoeForCausalLM": "ple_layer_ids",
++    "Qwen4MoeForConditionalGeneration": "ple_layer_ids",
+ }
+ 
+ 
++def _is_bitloom_engram_tiered() -> bool:
++    try:
++        from bitloom_vllm.engram_tier import is_engram_tier_enabled
++
++        return is_engram_tier_enabled()
++    except ImportError:
++        return False
++
++
++def _resolve_ngram_layer_field(model_config: "ModelConfig | None") -> str | None:
++    if model_config is None:
++        return None
++    field = _NGRAM_LAYER_FIELDS.get(model_config.architecture)
++    if field is not None:
++        return field
++    if _is_bitloom_engram_tiered():
++        for candidate in ("ple_layer_ids", "engram_layer_ids"):
++            if getattr(model_config.hf_text_config, candidate, None):
++                return candidate
++    return None
++
++
+ def model_has_engram_layers(model_config: "ModelConfig | None") -> bool:
+     """Whether the model carries n-gram embedding layers."""
+     if model_config is None:
+         return False
+-    field = _NGRAM_LAYER_FIELDS.get(model_config.architecture)
++    field = _resolve_ngram_layer_field(model_config)
+     if field is None:
+         return False
+     return bool(getattr(model_config.hf_text_config, field, None))
+@@ -73,11 +97,7 @@ class EngramConfig:
+ 
+     def verify_model_config(self, model_config: "ModelConfig | None") -> None:
+         """Reject Engram configuration for models without n-gram embeddings."""
+-        field = (
+-            _NGRAM_LAYER_FIELDS.get(model_config.architecture)
+-            if model_config is not None
+-            else None
+-        )
++        field = _resolve_ngram_layer_field(model_config)
+         if (
+             model_config is None
+             or field is None
+@@ -87,7 +107,7 @@ class EngramConfig:
+                 "EngramConfig requires a model with supported Engram "
+                 "embeddings and non-empty n-gram layer ids."
+             )
+-        if self.disk_offload:
++        if self.disk_offload and not _is_bitloom_engram_tiered():
+             from vllm.platforms import current_platform
+ 
+             if field != "ple_layer_ids" or not current_platform.is_cuda():
+@@ -118,8 +138,29 @@ class EngramConfig:
+             raise ValueError(
+                 "Engram embedding_across_dp is not supported with elastic EP yet."
+             )
+-        if self.disk_offload and parallel_config.enable_elastic_ep:
+-            raise ValueError("disk_offload is not supported with elastic EP.")
++        if (
++            self.disk_offload or _is_bitloom_engram_tiered()
++        ) and parallel_config.enable_elastic_ep:
++            raise ValueError("disk_offload/tiered Engram is not supported with elastic EP.")
++
++    def verify_compilation_config(self, compilation_config: Any) -> None:
++        """Reject incompatible FULL CUDA graph capture for disk/tiered Engram."""
++        tiered = _is_bitloom_engram_tiered()
++        if compilation_config is None or not (self.disk_offload or tiered):
++            return
++        mode = getattr(compilation_config, "cudagraph_mode", None)
++        if mode is not None and (
++            getattr(mode, "name", None) == "FULL"
++            or (
++                tiered
++                and callable(getattr(mode, "has_full_cudagraphs", None))
++                and mode.has_full_cudagraphs()
++            )
++        ):
++            raise ValueError(
++                "disk_offload/tiered Engram does not support "
++                f"cudagraph_mode={mode}; use PIECEWISE (breakable) or NONE."
++            )
+ 
+     def get_parallel_size(self, parallel_config: "ParallelConfig") -> int:
+         """Derive the embedding group size from the parallel configuration."""
+@@ -130,4 +171,7 @@ class EngramConfig:
+ 
+     def compile_factors(self) -> CompileFactors:
+         """Hash settings that affect embedding execution and graph structure."""
+-        return get_compile_factors(self, set())
++        factors = get_compile_factors(self, set())
++        if _is_bitloom_engram_tiered():
++            factors["bitloom_engram_tiered"] = True
++        return factors
+diff --git a/vllm/model_executor/layers/fused_moe/routed_experts.py b/vllm/model_executor/layers/fused_moe/routed_experts.py
+index b5719a1..83e0d25 100644
+--- a/vllm/model_executor/layers/fused_moe/routed_experts.py
++++ b/vllm/model_executor/layers/fused_moe/routed_experts.py
+@@ -1026,6 +1026,13 @@ class RoutedExperts(PluggableLayer):
+         mapping_by_expert = _index_expert_mapping(expert_mapping)
+ 
+         for expert_name, loaded_weight in weights:
++            direct_param = self._parameters.get(expert_name)
++            if direct_param is not None and callable(
++                getattr(direct_param, "weight_loader", None)
++            ):
++                direct_param.weight_loader(direct_param, loaded_weight)
++                yield expert_name
++                continue
+             qual_name = f"{self.layer_name}.{expert_name}"
+             expert_key = qual_name.partition("experts.")[2].partition(".")[0]
+             named_expert = (
+diff --git a/vllm/model_executor/layers/logits_processor.py b/vllm/model_executor/layers/logits_processor.py
+index 1ca1d71..987a76d 100644
+--- a/vllm/model_executor/layers/logits_processor.py
++++ b/vllm/model_executor/layers/logits_processor.py
+@@ -111,9 +111,12 @@ class LogitsProcessor(PluggableLayer):
+             )
+         if logits is not None:
+             if self.soft_cap is not None:
+-                logits = logits / self.soft_cap
+-                logits = torch.tanh(logits)
+-                logits = logits * self.soft_cap
++                if not torch.is_grad_enabled() and not self.logits_as_input:
++                    logits.div_(self.soft_cap).tanh_().mul_(self.soft_cap)
++                else:
++                    logits = logits / self.soft_cap
++                    logits = torch.tanh(logits)
++                    logits = logits * self.soft_cap
+ 
+             if self.scale != 1.0:
+                 logits *= self.scale
+@@ -151,6 +154,15 @@ class LogitsProcessor(PluggableLayer):
+         if not isinstance(
+             lm_head.quant_method, (UnquantizedEmbeddingMethod, UnquantizedLinearMethod)
+         ):
++            if getattr(lm_head, "weight", None) is None:
++                logits = lm_head.quant_method.apply(
++                    lm_head, hidden_states, bias=embedding_bias
++                )
++                return (
++                    logits
++                    if self.head_dtype is None or logits.dtype == self.head_dtype
++                    else logits.to(self.head_dtype)
++                )
+             raise ValueError(
+                 "A head_dtype different from the model dtype is only "
+                 "supported for an unquantized lm_head."
+diff --git a/vllm/model_executor/layers/quantization/__init__.py b/vllm/model_executor/layers/quantization/__init__.py
+index e6f763a..14b84fa 100644
+--- a/vllm/model_executor/layers/quantization/__init__.py
++++ b/vllm/model_executor/layers/quantization/__init__.py
+@@ -48,6 +48,7 @@ QuantizationMethods = Literal[
+     "mxfp8",
+     "lut_b_moe",
+     "mxfp4_hadamard32",
++    "bitloom",
+ ]
+ QUANTIZATION_METHODS: list[str] = list(get_args(QuantizationMethods))
+ 
+@@ -195,6 +196,40 @@ def get_quantization_config(quantization: str) -> type[QuantizationConfig]:
+     # Update the `method_to_config` with customized quantization methods.
+     method_to_config.update(_CUSTOMIZED_METHOD_TO_QUANT_CONFIG)
+ 
++    if "bitloom" not in method_to_config:
++        try:
++            from bitloom_vllm.plugin import BitLoomQuantConfig, register
++
++            register()
++            method_to_config["bitloom"] = BitLoomQuantConfig
++        except ImportError:
++
++            class _UnavailableBitLoomConfig(QuantizationConfig):
++                @classmethod
++                def get_name(cls) -> str:
++                    return "bitloom"
++
++                @classmethod
++                def get_supported_act_dtypes(cls) -> list:
++                    return []
++
++                @classmethod
++                def get_min_capability(cls) -> int:
++                    return 80
++
++                @staticmethod
++                def get_config_filenames() -> list[str]:
++                    return ["bitloom_config.json"]
++
++                @classmethod
++                def from_config(cls, config):
++                    raise ImportError("bitloom-vllm is required for quantization='bitloom'")
++
++                def get_quant_method(self, layer, prefix):
++                    raise ImportError("bitloom-vllm is required for quantization='bitloom'")
++
++            method_to_config["bitloom"] = _UnavailableBitLoomConfig
++
+     return method_to_config[quantization]
+ 
+ 
+diff --git a/vllm/model_executor/layers/vocab_parallel_embedding.py b/vllm/model_executor/layers/vocab_parallel_embedding.py
+index 0913d79..1aaad9a 100644
+--- a/vllm/model_executor/layers/vocab_parallel_embedding.py
++++ b/vllm/model_executor/layers/vocab_parallel_embedding.py
+@@ -568,6 +568,13 @@ class VocabParallelEmbedding(PluggableLayer):
+             )
+         return output_parallel.view(output_dtype)
+ 
++    def get_weight_or_dequantize(self) -> torch.Tensor:
++        """Return dense BF16/FP16 weight, losslessly unpacking quantized buffers if needed."""
++        w = getattr(self, "weight", None)
++        if w is not None and w.numel() > 0:
++            return w
++        return self.quant_method.dequantize_weight(self)
++
+     def extra_repr(self) -> str:
+         s = f"num_embeddings={self.num_embeddings}"
+         s += f", num_embeddings_per_partition={self.num_embeddings_per_partition}"
+@@ -639,7 +646,11 @@ class ParallelLMHead(VocabParallelEmbedding):
+         set_weight_attrs(weight=self.bias, weight_attrs=weight_attrs)
+ 
+     def tie_weights(self, embed_tokens: VocabParallelEmbedding):
+-        """Tie the weights with word embeddings."""
++        """Tie the weights with word embeddings (propagating lossless quantized methods)."""
++        if isinstance(
++            self.quant_method, UnquantizedEmbeddingMethod
++        ) and not isinstance(embed_tokens.quant_method, UnquantizedEmbeddingMethod):
++            self.quant_method = embed_tokens.quant_method
+         return self.quant_method.tie_weights(self, embed_tokens)
+ 
+     def forward(self, input_):
+diff --git a/vllm/model_executor/models/gemma4.py b/vllm/model_executor/models/gemma4.py
+index c629a2e..7ae3ab1 100644
+--- a/vllm/model_executor/models/gemma4.py
++++ b/vllm/model_executor/models/gemma4.py
+@@ -18,6 +18,9 @@
+ # limitations under the License.
+ """Gemma 4 model implementation for vLLM."""
+ 
++import itertools
++import os
++import weakref
+ from collections.abc import Iterable
+ from dataclasses import replace
+ from itertools import islice
+@@ -26,12 +29,15 @@ import torch
+ from torch import nn
+ 
+ from vllm.compilation.decorators import support_torch_compile
+-from vllm.config import CacheConfig, VllmConfig
++from vllm.config import CacheConfig, VllmConfig, get_current_vllm_config
+ from vllm.config.utils import getattr_iter
+ from vllm.distributed import (
++    get_dp_group,
++    get_pcp_group,
+     get_pp_group,
+     get_tensor_model_parallel_rank,
+     get_tensor_model_parallel_world_size,
++    tensor_model_parallel_all_reduce,
+ )
+ from vllm.forward_context import get_forward_context
+ from vllm.logger import init_logger
+@@ -63,6 +69,7 @@ from vllm.model_executor.layers.vocab_parallel_embedding import (
+ from vllm.platforms import current_platform
+ from vllm.sequence import IntermediateTensors
+ from vllm.triton_utils import tl, triton
++from vllm.utils.torch_utils import direct_register_custom_op
+ from vllm.v1.attention.backends.utils import KVSharingFastPrefillMetadata
+ 
+ from .interfaces import (
+@@ -85,6 +92,81 @@ from .utils import (
+ 
+ logger = init_logger(__name__)
+ 
++_GEMMA4_OVERLAP_UID_GEN = itertools.count(1)
++_GEMMA4_OVERLAP_LAYERS: dict[int, weakref.ReferenceType["Gemma4DecoderLayer"]] = {}
++_GEMMA4_AUX_STREAMS: dict[
++    int, tuple[torch.cuda.Stream, torch.cuda.Event, torch.cuda.Event]
++] = {}
++
++
++def _ensure_gemma4_aux_stream(
++    dev_idx: int,
++) -> tuple[torch.cuda.Stream, torch.cuda.Event, torch.cuda.Event]:
++    entry = _GEMMA4_AUX_STREAMS.get(dev_idx)
++    if entry is None:
++        with torch.cuda.device(dev_idx):
++            entry = (
++                torch.cuda.Stream(),
++                torch.cuda.Event(enable_timing=False),
++                torch.cuda.Event(enable_timing=False),
++            )
++        _GEMMA4_AUX_STREAMS[dev_idx] = entry
++    return entry
++
++
++def _gemma4_dual_branch_stream_overlap(
++    residual: torch.Tensor,
++    layer_uid: int,
++) -> torch.Tensor:
++    layer_ref = _GEMMA4_OVERLAP_LAYERS.get(layer_uid)
++    assert layer_ref is not None
++    layer = layer_ref()
++    assert layer is not None
++    assert layer.post_feedforward_layernorm_1 is not None
++    assert layer.pre_feedforward_layernorm_2 is not None
++    assert layer.router is not None
++    assert layer.experts is not None
++    assert layer.post_feedforward_layernorm_2 is not None
++
++    dev_idx = residual.device.index or 0
++    aux_stream, fork_evt, join_evt = _ensure_gemma4_aux_stream(dev_idx)
++    main_stream = torch.cuda.current_stream(residual.device)
++
++    mlp_partial = layer.mlp(layer.pre_feedforward_layernorm(residual))
++    fork_evt.record(main_stream)
++    mlp_partial.record_stream(aux_stream)
++
++    with torch.cuda.stream(aux_stream):
++        aux_stream.wait_event(fork_evt)
++        mlp_red = tensor_model_parallel_all_reduce(mlp_partial)
++        h1 = layer.post_feedforward_layernorm_1(mlp_red)
++        join_evt.record(aux_stream)
++
++    moe_in = layer.pre_feedforward_layernorm_2(residual)
++    router_logits = layer.router(residual)
++    moe_partial = layer.experts(moe_in, router_logits)
++
++    main_stream.wait_event(join_evt)
++    h1.record_stream(main_stream)
++    moe_red = tensor_model_parallel_all_reduce(moe_partial)
++    h2 = layer.post_feedforward_layernorm_2(moe_red)
++    return h1 + h2
++
++
++def _gemma4_dual_branch_stream_overlap_fake(
++    residual: torch.Tensor,
++    layer_uid: int,
++) -> torch.Tensor:
++    del layer_uid
++    return torch.empty_like(residual)
++
++
++direct_register_custom_op(
++    op_name="gemma4_dual_branch_stream_overlap",
++    op_func=_gemma4_dual_branch_stream_overlap,
++    fake_impl=_gemma4_dual_branch_stream_overlap_fake,
++)
++
+ 
+ def _gemma4_layer_weights_mapper(config) -> WeightsMapper:
+     """Stack each decoder layer's projections the way its modules are built.
+@@ -277,6 +359,7 @@ class Gemma4MLP(nn.Module):
+         hidden_activation: str,
+         quant_config: QuantizationConfig | None = None,
+         prefix: str = "",
++        reduce_results: bool = True,
+     ) -> None:
+         super().__init__()
+         self.gate_up_proj = MergedColumnParallelLinear(
+@@ -290,6 +373,7 @@ class Gemma4MLP(nn.Module):
+             intermediate_size,
+             hidden_size,
+             bias=False,
++            reduce_results=reduce_results,
+             quant_config=quant_config,
+             prefix=f"{prefix}.down_proj",
+         )
+@@ -628,12 +712,41 @@ class Gemma4DecoderLayer(nn.Module):
+             2 if use_double_wide_mlp else 1
+         )
+ 
++        self.enable_moe_block = getattr(config, "num_experts", None) is not None
++        raw_overlap = (
++            os.environ.get("VLLM_BITLOOM_GEMMA4_OVERLAP", "").strip().lower()
++        )
++        tp_world = get_tensor_model_parallel_world_size()
++        can_defer_reduce = (
++            self.enable_moe_block
++            and tp_world > 1
++            and get_dp_group().world_size == 1
++            and get_pcp_group().world_size == 1
++        )
++        if can_defer_reduce and raw_overlap in ("1", "true", "fused_ar", "fused"):
++            self._bitloom_overlap_mode = "fused_ar"
++        elif (
++            can_defer_reduce
++            and raw_overlap in ("2", "stream", "dual_stream")
++            and torch.cuda.is_available()
++        ):
++            self._bitloom_overlap_mode = "stream"
++        else:
++            self._bitloom_overlap_mode = "off"
++        defer_branch_reduce = self._bitloom_overlap_mode != "off"
++        self._bitloom_overlap_uid = 0
++        if self._bitloom_overlap_mode == "stream":
++            self._bitloom_overlap_uid = next(_GEMMA4_OVERLAP_UID_GEN)
++            _GEMMA4_OVERLAP_LAYERS[self._bitloom_overlap_uid] = weakref.ref(self)
++            _ensure_gemma4_aux_stream(torch.cuda.current_device())
++
+         self.mlp = Gemma4MLP(
+             hidden_size=self.hidden_size,
+             intermediate_size=layer_intermediate_size,
+             hidden_activation=config.hidden_activation,
+             quant_config=quant_config,
+             prefix=f"{prefix}.mlp",
++            reduce_results=not defer_branch_reduce,
+         )
+ 
+         # Layer norms: output = norm(x) * weight
+@@ -649,7 +762,6 @@ class Gemma4DecoderLayer(nn.Module):
+         )
+ 
+         # MoE (Mixture of Experts) — router + expert block parallel to MLP
+-        self.enable_moe_block = getattr(config, "num_experts", None) is not None
+         self.router: Gemma4Router | None
+         self.experts: MoERunner | None
+         self.post_feedforward_layernorm_1: RMSNorm | None
+@@ -665,17 +777,30 @@ class Gemma4DecoderLayer(nn.Module):
+             intermediate_size = getattr_iter(config, names)
+             if intermediate_size is None:
+                 raise ValueError("Gemma4 MoE requires an expert intermediate size")
+-            self.experts = FusedMoEFactory(
+-                num_experts=config.num_experts,
+-                top_k=config.top_k_experts,
+-                hidden_size=config.hidden_size,
+-                intermediate_size=intermediate_size,
+-                renormalize=True,
+-                quant_config=quant_config,
+-                prefix=f"{prefix}.experts",
+-                custom_routing_function=self.router.routing_function,
+-                activation="gelu_tanh",
++            raw_ep_env = (
++                os.environ.get("VLLM_BITLOOM_GEMMA4_MOE_EP", "").strip().lower()
+             )
++            p_cfg = get_current_vllm_config().parallel_config
++            prev_ep = p_cfg.enable_expert_parallel
++            if raw_ep_env in ("1", "true", "yes", "ep"):
++                p_cfg.enable_expert_parallel = True
++            elif raw_ep_env in ("0", "false", "no", "tp"):
++                p_cfg.enable_expert_parallel = False
++            try:
++                self.experts = FusedMoEFactory(
++                    num_experts=config.num_experts,
++                    top_k=config.top_k_experts,
++                    hidden_size=config.hidden_size,
++                    intermediate_size=intermediate_size,
++                    renormalize=True,
++                    quant_config=quant_config,
++                    prefix=f"{prefix}.experts",
++                    custom_routing_function=self.router.routing_function,
++                    activation="gelu_tanh",
++                    reduce_results=not defer_branch_reduce,
++                )
++            finally:
++                p_cfg.enable_expert_parallel = prev_ep
+             self.post_feedforward_layernorm_1 = RMSNorm(
+                 config.hidden_size, eps=config.rms_norm_eps
+             )
+@@ -755,25 +880,48 @@ class Gemma4DecoderLayer(nn.Module):
+         hidden_states = hidden_states + residual
+         residual = hidden_states
+ 
+-        # MLP runs unconditionally (same inputs for MoE and non-MoE)
+-        hidden_states = self.pre_feedforward_layernorm(hidden_states)
+-        hidden_states = self.mlp(hidden_states)
+-
+-        if self.enable_moe_block:
++        if self._bitloom_overlap_mode == "stream":
++            hidden_states = torch.ops.vllm.gemma4_dual_branch_stream_overlap(
++                residual,
++                self._bitloom_overlap_uid,
++            )
++        elif self._bitloom_overlap_mode == "fused_ar":
+             assert self.post_feedforward_layernorm_1 is not None
+             assert self.pre_feedforward_layernorm_2 is not None
+             assert self.router is not None
+             assert self.experts is not None
+             assert self.post_feedforward_layernorm_2 is not None
+-            hidden_states_1 = self.post_feedforward_layernorm_1(hidden_states)
+-
+-            hidden_states_2 = self.pre_feedforward_layernorm_2(residual)
++            mlp_partial = self.mlp(self.pre_feedforward_layernorm(residual))
++            moe_in = self.pre_feedforward_layernorm_2(residual)
+             router_logits = self.router(residual)
+-            hidden_states_2 = self.experts(hidden_states_2, router_logits)
+-            hidden_states_2 = self.post_feedforward_layernorm_2(hidden_states_2)
+-
+-            # Combine MLP and MoE outputs
+-            hidden_states = hidden_states_1 + hidden_states_2
++            moe_partial = self.experts(moe_in, router_logits)
++            combined = tensor_model_parallel_all_reduce(
++                torch.cat([mlp_partial, moe_partial], dim=-1)
++            )
++            h1, h2 = combined.chunk(2, dim=-1)
++            hidden_states = self.post_feedforward_layernorm_1(
++                h1
++            ) + self.post_feedforward_layernorm_2(h2)
++        else:
++            # MLP runs unconditionally (same inputs for MoE and non-MoE)
++            hidden_states = self.pre_feedforward_layernorm(hidden_states)
++            hidden_states = self.mlp(hidden_states)
++
++            if self.enable_moe_block:
++                assert self.post_feedforward_layernorm_1 is not None
++                assert self.pre_feedforward_layernorm_2 is not None
++                assert self.router is not None
++                assert self.experts is not None
++                assert self.post_feedforward_layernorm_2 is not None
++                hidden_states_1 = self.post_feedforward_layernorm_1(hidden_states)
++
++                hidden_states_2 = self.pre_feedforward_layernorm_2(residual)
++                router_logits = self.router(residual)
++                hidden_states_2 = self.experts(hidden_states_2, router_logits)
++                hidden_states_2 = self.post_feedforward_layernorm_2(hidden_states_2)
++
++                # Combine MLP and MoE outputs
++                hidden_states = hidden_states_1 + hidden_states_2
+ 
+         hidden_states = self.post_feedforward_layernorm(hidden_states)
+         hidden_states = hidden_states + residual
+diff --git a/vllm/model_executor/models/gemma4_mm.py b/vllm/model_executor/models/gemma4_mm.py
+index 7770a86..147a5b7 100644
+--- a/vllm/model_executor/models/gemma4_mm.py
++++ b/vllm/model_executor/models/gemma4_mm.py
+@@ -115,6 +115,14 @@ def _get_tower_quant_config(
+     tower_config: Any,
+     quant_config: "QuantizationConfig | None",
+ ) -> "QuantizationConfig | None":
++    # BitLoom Gold Principle #2 keeps multimodal vision/audio control towers in
++    # native BF16 unless explicitly opted in via `quantize_multimodal_towers`.
++    if quant_config and quant_config.get_name() == "bitloom":
++        return (
++            quant_config
++            if getattr(quant_config, "quantize_multimodal_towers", False)
++            else None
++        )
+     # BNB/torchao/compressed-tensors handle arbitrary sizes; other methods
+     # (Marlin, FP8, …) require dimensions divisible by 64.
+     # TODO(mgoin): remove this by fixing kernel padding.
+diff --git a/vllm/model_executor/models/gemma4_mtp.py b/vllm/model_executor/models/gemma4_mtp.py
+index 0ef7d3a..4549d62 100644
+--- a/vllm/model_executor/models/gemma4_mtp.py
++++ b/vllm/model_executor/models/gemma4_mtp.py
+@@ -555,7 +555,7 @@ class Gemma4MTP(nn.Module):
+ 
+     def _gather_full_lm_head_weight(self) -> torch.Tensor:
+         assert self.masked_embedding is not None
+-        lm_head_weight = self.lm_head.weight
++        lm_head_weight = self.lm_head.get_weight_or_dequantize()
+         tp_size = get_tensor_model_parallel_world_size()
+         if tp_size > 1:
+             lm_head_weight = tensor_model_parallel_all_gather(
+@@ -610,8 +610,14 @@ class Gemma4MTP(nn.Module):
+                 self._gather_full_lm_head_weight(),
+             )
+         if self._suppress_token_ids and self._suppress_idx is None:
++            ref_tensor = next(self.parameters(), None)
++            if ref_tensor is None:
++                ref_tensor = next(self.buffers())
+             self._suppress_idx = torch.tensor(
+                 self._suppress_token_ids,
+                 dtype=torch.long,
+-                device=next(self.parameters()).device,
++                device=ref_tensor.device,
+             )
++
++
++Gemma4AssistantForCausalLM = Gemma4MTP
+diff --git a/vllm/model_executor/models/qwen3_5.py b/vllm/model_executor/models/qwen3_5.py
+index 6e370f1..e6c25a1 100644
+--- a/vllm/model_executor/models/qwen3_5.py
++++ b/vllm/model_executor/models/qwen3_5.py
+@@ -249,6 +249,8 @@ class Qwen3_5Model(Qwen3NextModel):
+         self.embed_tokens = VocabParallelEmbedding(
+             self.vocab_size,
+             config.hidden_size,
++            quant_config=self.quant_config,
++            prefix=maybe_prefix(prefix, "embed_tokens"),
+         )
+ 
+         def get_layer(prefix: str):
+diff --git a/vllm/model_executor/models/registry.py b/vllm/model_executor/models/registry.py
+index 566c893..b19e3be 100644
+--- a/vllm/model_executor/models/registry.py
++++ b/vllm/model_executor/models/registry.py
+@@ -119,6 +119,10 @@ _TEXT_GENERATION_MODELS = {
+         "vllm.models.qwen4_exp",
+         "Qwen4ExpForCausalLM",
+     ),
++    "Qwen4MoeForCausalLM": (
++        "vllm.models.qwen4_exp",
++        "Qwen4ExpForCausalLM",
++    ),
+     "Glm4ForCausalLM": ("glm4", "Glm4ForCausalLM"),
+     "Glm4MoeForCausalLM": ("glm4_moe", "Glm4MoeForCausalLM"),
+     "Glm4MoeLiteForCausalLM": ("glm4_moe_lite", "Glm4MoeLiteForCausalLM"),
+@@ -644,6 +648,10 @@ _MULTIMODAL_MODELS = {
+         "vllm.models.qwen4_exp",
+         "Qwen4ExpForConditionalGeneration",
+     ),
++    "Qwen4MoeForConditionalGeneration": (
++        "vllm.models.qwen4_exp",
++        "Qwen4ExpForConditionalGeneration",
++    ),
+     "RForConditionalGeneration": ("rvl", "RForConditionalGeneration"),
+     "SkyworkR1VChatModel": ("skyworkr1v", "SkyworkR1VChatModel"),
+     "SmolVLMForConditionalGeneration": ("smolvlm", "SmolVLMForConditionalGeneration"),
+diff --git a/vllm/model_executor/models/utils.py b/vllm/model_executor/models/utils.py
+index ec2bb04..bf80927 100644
+--- a/vllm/model_executor/models/utils.py
++++ b/vllm/model_executor/models/utils.py
+@@ -1156,11 +1156,16 @@ def get_draft_quant_config(vllm_config: VllmConfig) -> "QuantizationConfig | Non
+     draft_model_config = speculative_config.draft_model_config
+     draft_load_config = vllm_config.load_config
+ 
+-    return (
++    draft_quant = (
+         VllmConfig.get_quantization_config(draft_model_config, draft_load_config)
+         if draft_model_config
+         else None
+     )
++    if draft_quant is None:
++        maker = getattr(vllm_config.quant_config, "make_draft_quant_config", None)
++        if callable(maker):
++            return maker(draft_model_config=draft_model_config)
++    return draft_quant
+ 
+ 
+ def map_draft_quant_config(
+diff --git a/vllm/models/deepseek_v41/common/engram.py b/vllm/models/deepseek_v41/common/engram.py
+index 450ccee..cb1daca 100644
+--- a/vllm/models/deepseek_v41/common/engram.py
++++ b/vllm/models/deepseek_v41/common/engram.py
+@@ -73,9 +73,26 @@ ENGRAM_A2A_MIN_SLOT = 128
+ DEAD_ID = -1
+ 
+ 
++def _is_bitloom_engram_tiered() -> bool:
++    try:
++        from bitloom_vllm.engram_tier import is_engram_tier_enabled
++
++        return is_engram_tier_enabled()
++    except ImportError:
++        return False
++
++
+ def _engram_lookup_thresholds(device: torch.device) -> tuple[int | None, int | None]:
+     """Host lookup thresholds on `device`: the rows from which to sort, and the
+     tokens (max over DP ranks) from which to run inline. None disables that path."""
++    try:
++        from bitloom_vllm.engram_tier import parse_sort_threshold_override
++
++        override = parse_sort_threshold_override()
++        if override is not None:
++            return override
++    except ImportError:
++        pass
+     if current_platform.is_cuda() and current_platform.is_device_capability_family(
+         100, device.index or 0
+     ):
+@@ -909,14 +926,17 @@ class ParallelEngramEmbedding(nn.Module):
+         cpu_offload: bool = False,
+         dp_shared_memory: bool = False,
+         use_thp: bool = False,
++        prefix: str = "",
+     ) -> None:
+         super().__init__()
+         assert head_sizes and all(size > 0 for size in head_sizes)
+         assert sum(head_sizes) <= num_embeddings
++        self.prefix = prefix
+         self.cpu_offload = cpu_offload
+         self.dp_shared_memory = dp_shared_memory
+         self.use_thp = use_thp
+         self.dp_size = get_engram_dp_size()
++        bitloom_tiered_enabled = _is_bitloom_engram_tiered()
+         if dp_shared_memory:
+             if not cpu_offload:
+                 raise ValueError("dp_shared_memory requires cpu_offload=True")
+@@ -930,9 +950,11 @@ class ParallelEngramEmbedding(nn.Module):
+             self.dp_size = 1
+         # GPU tables split rows over the DP group and every rank reads its own
+         # tokens' rows from the owning peer's HBM, so lookups need no collective.
++        # Disable P2P HBM row slicing when BitLoom tiered offload is enabled.
+         peer_group = None
+         if (
+             not cpu_offload
++            and not bitloom_tiered_enabled
+             and self.dp_size > 1
+             and get_tensor_model_parallel_world_size() == 1
+         ):
+@@ -986,6 +1008,23 @@ class ParallelEngramEmbedding(nn.Module):
+         self._num_sms = torch.cuda.get_device_properties(
+             torch.accelerator.current_device_index()
+         ).multi_processor_count
++        self._bitloom_tiered = None
++        if bitloom_tiered_enabled:
++            try:
++                from bitloom_vllm.engram_tier import try_attach_deepseek_engram_backend
++
++                is_dummy = False
++                try:
++                    is_dummy = (
++                        get_current_vllm_config().load_config.load_format == "dummy"
++                    )
++                except Exception:
++                    pass
++                self._bitloom_tiered = try_attach_deepseek_engram_backend(
++                    self, row_start, is_dummy=is_dummy
++                )
++            except ImportError:
++                pass
+         weight, scales = self._allocate_weights()
+         self.weight = nn.Parameter(weight, requires_grad=False)
+         self.weight_scale_inv = nn.Parameter(scales, requires_grad=False)
+@@ -1021,6 +1060,11 @@ class ParallelEngramEmbedding(nn.Module):
+ 
+     def _allocate_weights(self) -> tuple[torch.Tensor, torch.Tensor]:
+         scale_dim = self.dim // self.block_size
++        if self._bitloom_tiered is not None:
++            return (
++                torch.empty(0, self.dim, dtype=torch.float8_e4m3fn),
++                torch.empty(0, scale_dim, dtype=torch.uint8),
++            )
+         if torch.get_default_device().type == "meta" or not (
+             self.cpu_offload or self.peer_rows
+         ):
+@@ -1136,6 +1180,9 @@ class ParallelEngramEmbedding(nn.Module):
+         rows = indices.shape[0] * self.part_n_hash_cols
+         if not rows:
+             return
++        if self._bitloom_tiered is not None:
++            self._bitloom_tiered.lookup(indices, out, background=background)
++            return
+         weight, scales = self._storage()
+         ids_stride_t, ids_stride_h = indices.stride()
+         sort_min_rows, _ = _engram_lookup_thresholds(indices.device)
+@@ -1444,7 +1491,7 @@ class EngramBatch(nn.Module):
+         )
+         max_peer_slot = min(max_tokens, ENGRAM_A2A_MIN_SLOT - 1)
+         self.peer_exchange = None
+-        if table.cpu_offload:
++        if table.cpu_offload and table._bitloom_tiered is None:
+             from vllm.models.deepseek_v41.nvidia.ops.engram_peer import (
+                 EngramPeerExchange,
+             )
+@@ -1567,6 +1614,7 @@ class Engram(nn.Module):
+         self.clamp_value = 1e-6
+         self.use_sequence_parallel = use_sequence_parallel
+ 
++        self._engram_prefix = prefix
+         # Named ``embed_tokens`` so the checkpoint's ``engram.embed.weight``
+         # survives the mapper's ``embed.weight`` -> ``embed_tokens.weight``
+         # suffix rule.
+@@ -1615,6 +1663,7 @@ class Engram(nn.Module):
+             cpu_offload=engram_config.cpu_offload,
+             dp_shared_memory=bool(engram_config.dp_shared_memory),
+             use_thp=engram_config.use_thp,
++            prefix=getattr(self, "_engram_prefix", f"engram_l{layer_hash_index}"),
+         )
+ 
+     def _init_staging(self, max_tokens: int, head_dim: int) -> None:
+@@ -1625,7 +1674,10 @@ class Engram(nn.Module):
+             head_dim,
+             dtype=torch.bfloat16,
+         )
+-        if not self.embed_tokens.cpu_offload:
++        if not self.embed_tokens.cpu_offload and self.embed_tokens._bitloom_tiered is None:
++            self._prefetch_stream = None
++            return
++        if not self.staged_rows.is_cuda:
+             self._prefetch_stream = None
+             return
+         if self._prefetch_stream is None:
+diff --git a/vllm/models/qwen3_5/nvidia/model.py b/vllm/models/qwen3_5/nvidia/model.py
+index be483f5..d1ef4f5 100644
+--- a/vllm/models/qwen3_5/nvidia/model.py
++++ b/vllm/models/qwen3_5/nvidia/model.py
+@@ -495,6 +495,8 @@ class Qwen3_5Model(nn.Module, EagleModelMixin):
+         self.embed_tokens = VocabParallelEmbedding(
+             self.vocab_size,
+             config.hidden_size,
++            quant_config=self.quant_config,
++            prefix=maybe_prefix(prefix, "embed_tokens"),
+         )
+ 
+         def get_layer(prefix: str):
+diff --git a/vllm/models/qwen4_exp/nvidia/model.py b/vllm/models/qwen4_exp/nvidia/model.py
+index be16f1f..d4c815f 100644
+--- a/vllm/models/qwen4_exp/nvidia/model.py
++++ b/vllm/models/qwen4_exp/nvidia/model.py
+@@ -448,7 +448,10 @@ class Qwen4ExpModel(nn.Module):
+         self.embed_tokens: VocabParallelEmbedding | PPMissingLayer
+         if get_pp_group().is_first_rank:
+             self.embed_tokens = VocabParallelEmbedding(
+-                self.vocab_size, config.hidden_size
++                self.vocab_size,
++                config.hidden_size,
++                quant_config=vllm_config.quant_config,
++                prefix=maybe_prefix(prefix, "embed_tokens"),
+             )
+         else:
+             self.embed_tokens = PPMissingLayer()
+@@ -755,6 +758,7 @@ class Qwen4ExpForCausalLM(
+             self.lm_head = ParallelLMHead(
+                 config.vocab_size,
+                 config.hidden_size,
++                quant_config=vllm_config.quant_config,
+                 prefix=maybe_prefix(prefix, "lm_head"),
+             )
+         else:
+@@ -953,7 +957,7 @@ class Qwen4ExpForCausalLM(
+ 
+ class Qwen4ExpProcessingInfo(Qwen3VLProcessingInfo):
+     def get_hf_config(self) -> Qwen4ExpConfig:
+-        return self.ctx.get_hf_config(Qwen4ExpConfig)
++        return self.ctx.get_hf_config()
+ 
+ 
+ @MULTIMODAL_REGISTRY.register_processor(
+diff --git a/vllm/models/qwen4_exp/nvidia/ngram_embedding.py b/vllm/models/qwen4_exp/nvidia/ngram_embedding.py
+index 9dfdf2f..5489cb9 100644
+--- a/vllm/models/qwen4_exp/nvidia/ngram_embedding.py
++++ b/vllm/models/qwen4_exp/nvidia/ngram_embedding.py
+@@ -431,6 +431,23 @@ class Qwen4ExpNGramEmbedding(nn.Module):
+         if params_dtype is None:
+             params_dtype = torch.get_default_dtype()
+         engram_config = get_current_vllm_config().engram_config
++        tiered_embedding = None
++        try:
++            from bitloom_vllm.engram_tier import (
++                is_engram_tier_enabled,
++                maybe_create_qwen4_ple_embedding,
++            )
++
++            if is_engram_tier_enabled():
++                tiered_embedding = maybe_create_qwen4_ple_embedding(
++                    base_cls=Qwen4ExpPLEEmbedding, num_embeddings=padded_vocab_size,
++                    embedding_dim=self.head_dim, params_dtype=params_dtype,
++                    padding_size=divisor, prefix=embedding_prefix,
++                    embedding_method=embedding_quant_method, num_ngram_heads=self.ngram_heads,
++                    max_total_tokens=max_total_tokens, data_parallel_rank=data_parallel_rank,
++                )
++        except ImportError:
++            pass
+         embedding_cls = (
+             Qwen4ExpPLEDiskOffloadEmbedding
+             if engram_config is not None and engram_config.disk_offload
+@@ -444,8 +461,9 @@ class Qwen4ExpNGramEmbedding(nn.Module):
+             self.use_sequence_parallel
+             and get_etp_group().world_size == get_tp_group().world_size
+             and embedding_cls is not Qwen4ExpPLEDiskOffloadEmbedding
++            and tiered_embedding is None
+         )
+-        self.ngram_embedding = embedding_cls(
++        self.ngram_embedding = tiered_embedding or embedding_cls(
+             padded_vocab_size,
+             self.head_dim,
+             params_dtype=params_dtype,
+diff --git a/vllm/v1/worker/extensible_kv_cache.py b/vllm/v1/worker/extensible_kv_cache.py
+index df7645f..104134b 100644
+--- a/vllm/v1/worker/extensible_kv_cache.py
++++ b/vllm/v1/worker/extensible_kv_cache.py
+@@ -4,6 +4,7 @@
+ 
+ import copy
+ import gc
++import os
+ from bisect import bisect_right
+ from collections.abc import Iterator
+ from contextlib import contextmanager
+@@ -74,6 +75,27 @@ KV_CACHE_NON_TORCH_RESERVE_BYTES = (2 if current_platform.is_rocm() else 1) << 2
+ KV_CACHE_WARMUP_RESERVE_FRACTION = 0.1
+ 
+ 
++def _load_auto_kv_module():
++    raw = os.environ.get("VLLM_BITLOOM_AUTO_KV", "").strip().lower()
++    if raw in ("", "0", "false", "off", "none"):
++        return None
++    from bitloom_vllm import auto_kv
++
++    return auto_kv
++
++
++def get_auto_kv_config():
++    mod = _load_auto_kv_module()
++    return None if mod is None else mod.parse_auto_kv_config()
++
++
++def create_auto_kv_lock(device: torch.device):
++    mod = _load_auto_kv_module()
++    if mod is None or mod.parse_auto_kv_config() is None:
++        return None
++    return mod.GpuStartupLock.for_device(device)
++
++
+ class ExtensibleKVCache:
+     """Growable backing allocation for the KV cache.
+ 
+@@ -291,8 +313,11 @@ class ExtensibleKVCache:
+             self.reserved_headroom_bytes,
+             int(headroom * KV_CACHE_WARMUP_RESERVE_FRACTION),
+         )
+-        margin = max(
+-            KV_CACHE_MARGIN_FLOOR_BYTES, int(reserve * KV_CACHE_MARGIN_FRACTION)
++        auto_kv = get_auto_kv_config()
++        margin = (
++            auto_kv.margin_bytes + auto_kv.reserve_bytes
++            if auto_kv is not None
++            else max(KV_CACHE_MARGIN_FLOOR_BYTES, int(reserve * KV_CACHE_MARGIN_FRACTION))
+         )
+         budget = headroom - margin - reserve
+         return max(self.blocks_within(budget), self.num_committed_blocks)
+@@ -625,6 +650,7 @@ def measure_kv_cache_blocks(
+     *,
+     init_free_memory: int,
+     requested_memory: int,
++    kv_cache_config: KVCacheConfig | None = None,
+ ) -> int:
+     """Size an extensible KV cache from the memory free after warmup.
+ 
+@@ -639,6 +665,54 @@ def measure_kv_cache_blocks(
+     torch.accelerator.empty_cache()
+     free_memory, _ = device_memory_info(device)
+     transient_peak = kv_cache.reserved_headroom_bytes
++    auto_mod = _load_auto_kv_module()
++    if auto_mod is not None and (auto_kv := auto_mod.parse_auto_kv_config()) is not None:
++        available = auto_mod.compute_auto_kv_available_bytes(
++            free_memory=free_memory,
++            committed_bytes=kv_cache.physical_bytes,
++            transient_peak_bytes=transient_peak,
++            torch_reserve_growth_bytes=kv_cache.torch_reserve_growth_bytes,
++            config=auto_kv,
++        )
++        kv_cache_bytes = reserve_mm_ipc_gpu_memory(
++            available,
++            vllm_config.model_config.multimodal_config,
++            getattr(vllm_config.parallel_config, "_api_process_count", 1),
++        )
++        num_blocks = kv_cache.blocks_within(kv_cache_bytes)
++        if auto_kv.mode == "fit":
++            fit_blocks = auto_mod.compute_fit_kv_blocks_from_vllm(vllm_config, kv_cache_config)
++            if fit_blocks is not None:
++                if fit_blocks > num_blocks:
++                    logger.warning(
++                        "BitLoom auto-KV (fit): target %d blocks exceeds physically "
++                        "available %d blocks; clamping to physical ceiling.",
++                        fit_blocks,
++                        num_blocks,
++                    )
++                num_blocks = min(num_blocks, max(fit_blocks, kv_cache.min_committed_blocks))
++        torch_memory_limit = auto_mod.compute_auto_kv_torch_limit(
++            memory_reserved=torch.accelerator.memory_reserved(device),
++            free_memory=free_memory,
++            kv_growth_bytes=kv_cache.physical_bytes_for(num_blocks) - kv_cache.physical_bytes,
++            mm_ipc_reserved_bytes=available - kv_cache_bytes,
++            transient_peak_bytes=transient_peak,
++            torch_reserve_growth_bytes=kv_cache.torch_reserve_growth_bytes,
++            config=auto_kv,
++            non_torch_reserve_cap_bytes=KV_CACHE_NON_TORCH_RESERVE_BYTES,
++        )
++        kv_cache.set_torch_memory_limit(torch_memory_limit)
++        logger.info(
++            "BitLoom auto-KV (%s): %s GiB free, peak=%s GiB (alloc=%s, growth=%s), "
++            "margin=%s GiB, reserve=%s GiB -> %d KV blocks (%s GiB); torch cap=%s GiB.",
++            auto_kv.mode_tag, format_gib(free_memory),
++            format_gib(max(transient_peak, kv_cache.torch_reserve_growth_bytes)),
++            format_gib(transient_peak), format_gib(kv_cache.torch_reserve_growth_bytes),
++            format_gib(auto_kv.margin_bytes), format_gib(auto_kv.reserve_bytes),
++            num_blocks, format_gib(num_blocks * kv_cache.bytes_per_block),
++            format_gib(torch_memory_limit),
++        )
++        return num_blocks
+     measured = dict(
+         init_free_memory=init_free_memory,
+         free_memory=free_memory,
+diff --git a/vllm/v1/worker/gpu/sample/prompt_logprob.py b/vllm/v1/worker/gpu/sample/prompt_logprob.py
+index 9c5ca87..77ecc90 100644
+--- a/vllm/v1/worker/gpu/sample/prompt_logprob.py
++++ b/vllm/v1/worker/gpu/sample/prompt_logprob.py
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++import os
+ from collections.abc import Callable
+ from dataclasses import dataclass
+ 
+@@ -18,6 +19,17 @@ from vllm.v1.worker.gpu.sample.logprob import (
+ )
+ 
+ CHUNK_SIZE = 1024
++
++
++def _resolve_prompt_logprob_chunk_size() -> int:
++    raw = os.environ.get("VLLM_BITLOOM_PROMPT_LOGPROB_CHUNK_SIZE", "").strip()
++    if raw:
++        val = int(raw)
++        if val <= 0:
++            raise ValueError(f"VLLM_BITLOOM_PROMPT_LOGPROB_CHUNK_SIZE must be > 0, got {val}")
++        return val
++    auto_kv = os.environ.get("VLLM_BITLOOM_AUTO_KV", "").strip().lower()
++    return 512 if auto_kv not in ("", "0", "false", "off", "none") else CHUNK_SIZE
+ # Cap rows x k per torch.topk call, whose workspace grows with both (~5.5 GiB
+ # for 1024 rows at a 152k vocab). Only splits chunks when k is very large.
+ TOPK_MAX_ELEMENTS = 64 << 20
+@@ -79,6 +91,7 @@ class PromptLogprobsWorker:
+         if not self.token_id_scores:
+             return {}
+         logits_mode = self.logprobs_mode in ("raw_logits", "processed_logits")
++        chunk_size = _resolve_prompt_logprob_chunk_size()
+         out: dict[str, torch.Tensor] = {}
+         for i, req_id in enumerate(input_batch.req_ids):
+             req = self.token_id_scores.get(req_id)
+@@ -106,8 +119,8 @@ class PromptLogprobsWorker:
+             lo = max(start, chunk_start)
+             hi = min(chunk_end, prompt_len - 1)
+             base = int(input_batch.query_start_loc_np[i]) - chunk_start
+-            for a in range(lo, hi, CHUNK_SIZE):
+-                b = min(a + CHUNK_SIZE, hi)
++            for a in range(lo, hi, chunk_size):
++                b = min(a + chunk_size, hi)
+                 logits = logits_fn(hidden_states[base + a : base + b])
+                 ids = req.token_ids[a - start : b - start]
+                 req.scores[a - start : b - start] = (
+@@ -302,8 +315,9 @@ def compute_prompt_logprobs_with_chunking(
+     ranks: torch.Tensor | None = None
+     logits_mode = logprobs_mode in ("raw_logits", "processed_logits")
+     prompt_token_ids = prompt_token_ids.to(torch.int64)
+-    for start_idx in range(0, num_tokens, CHUNK_SIZE):
+-        end_idx = start_idx + CHUNK_SIZE
++    chunk_size = _resolve_prompt_logprob_chunk_size()
++    for start_idx in range(0, num_tokens, chunk_size):
++        end_idx = start_idx + chunk_size
+         # NOTE(woosuk): logits_fn can be slow because it involves all-gather.
+         prompt_logits = logits_fn(prompt_hidden_states[start_idx:end_idx])
+         requested_num = (
+diff --git a/vllm/v1/worker/gpu/spec_decode/gemma4/speculator.py b/vllm/v1/worker/gpu/spec_decode/gemma4/speculator.py
+index 9d55383..d699fc3 100644
+--- a/vllm/v1/worker/gpu/spec_decode/gemma4/speculator.py
++++ b/vllm/v1/worker/gpu/spec_decode/gemma4/speculator.py
+@@ -78,9 +78,19 @@ class Gemma4Speculator(TargetDependentARSpeculator):
+         KV-shared cache. Override to carry the target's backend through.
+         """
+         draft_model_config = self.speculative_config.draft_model_config
++        draft_parallel_config = self.vllm_config.parallel_config
++        if (
++            draft_parallel_config.enable_expert_parallel
++            and draft_model_config.get_num_experts() == 0
++        ):
++            draft_parallel_config = replace(
++                draft_parallel_config,
++                enable_expert_parallel=False,
++            )
+         draft_vllm_config = replace(
+             self.vllm_config,
+             model_config=draft_model_config,
++            parallel_config=draft_parallel_config,
+         )
+         target_backend = self.vllm_config.attention_config.backend
+         if target_backend is not None:
+diff --git a/vllm/v1/worker/gpu_worker.py b/vllm/v1/worker/gpu_worker.py
+index 34eec4b..2249d1c 100644
+--- a/vllm/v1/worker/gpu_worker.py
++++ b/vllm/v1/worker/gpu_worker.py
+@@ -112,7 +112,9 @@ from vllm.v1.outputs import (
+ )
+ from vllm.v1.utils import compute_iteration_details, report_usage_stats
+ from vllm.v1.worker.extensible_kv_cache import (
++    create_auto_kv_lock,
+     extend_kv_cache,
++    get_auto_kv_config,
+     kv_cache_export_handle_types,
+     kv_cache_lent_for_weight_update,
+     measure_kv_cache_blocks,
+@@ -233,6 +235,7 @@ class Worker(WorkerBase):
+             is_driver_worker=is_driver_worker,
+         )
+         self._external_weight_charges = ExternalWeightCharges()
++        self._auto_kv_lock: Any = None
+ 
+         # configure float32 matmul precision according to vLLM env.
+         precision = envs.VLLM_FLOAT32_MATMUL_PRECISION
+@@ -545,15 +548,20 @@ class Worker(WorkerBase):
+                     self.load_config
+                 ).get_external_weight_memory(self.vllm_config)
+ 
+-            # take current memory snapshot after external weights are ready
+-            self.init_snapshot = init_snapshot = MemorySnapshot(device=self.device)
+-            self.requested_memory = request_memory(
+-                init_snapshot, self.cache_config, external_weight_memory
+-            )
+-            logger.debug("worker init memory snapshot: %r", self.init_snapshot)
+-            logger.debug(
+-                "worker requested memory: %sGiB", format_gib(self.requested_memory)
+-            )
++            if (lock := create_auto_kv_lock(self.device)) is not None:
++                self._acquire_auto_kv_lock(lock)
++
++            try:
++                # take current memory snapshot after external weights are ready
++                self.init_snapshot = init_snapshot = MemorySnapshot(device=self.device)
++                self.requested_memory = self._resolve_requested_memory(external_weight_memory)
++                logger.debug("worker init memory snapshot: %r", self.init_snapshot)
++                logger.debug(
++                    "worker requested memory: %sGiB", format_gib(self.requested_memory)
++                )
++            except BaseException:
++                self._release_auto_kv_lock()
++                raise
+         else:
+             raise RuntimeError(f"Unsupported device type: {self.device_config.device}")
+ 
+@@ -773,11 +781,21 @@ class Worker(WorkerBase):
+         )
+         self.cudagraph_memory_estimate = cudagraph_memory_estimate
+ 
+-        self.available_kv_cache_memory_bytes = (
+-            self.requested_memory
+-            - profile_result.non_kv_cache_memory
+-            - cudagraph_memory_estimate
+-        )
++        auto_kv = get_auto_kv_config()
++        if auto_kv is not None and self.cache_config.enable_extensible_kv_cache:
++            self.available_kv_cache_memory_bytes = max(
++                self.requested_memory - profile_result.total_consumed, 0
++            )
++        else:
++            self.available_kv_cache_memory_bytes = (
++                self.requested_memory
++                - profile_result.non_kv_cache_memory
++                - cudagraph_memory_estimate
++            )
++            if auto_kv is not None and auto_kv.mode == "share":
++                self.available_kv_cache_memory_bytes = (
++                    max(int(self.available_kv_cache_memory_bytes), 0) * auto_kv.share_num
++                ) // auto_kv.share_den
+ 
+         unrequested_memory = self.init_snapshot.free_memory - self.requested_memory
+         logger.debug(
+@@ -962,6 +980,8 @@ class Worker(WorkerBase):
+             self.model_runner, "_init_kv_zero_meta"
+         ):
+             self.model_runner._init_kv_zero_meta()
++        if not self.cache_config.enable_extensible_kv_cache:
++            self._release_auto_kv_lock()
+ 
+     def get_simple_cpu_offload_num_cpu_blocks(self) -> int | None:
+         from vllm.distributed.kv_transfer.kv_connector.v1.simple_cpu_offload_connector import (  # noqa: E501
+@@ -989,7 +1009,42 @@ class Worker(WorkerBase):
+         self.cache_config.enable_extensible_kv_cache = False
+         self.requested_memory = self._resolve_requested_memory()
+ 
+-    def _resolve_requested_memory(self) -> int:
++    def _acquire_auto_kv_lock(self, lock: Any) -> None:
++        group = get_world_group()
++        if group.world_size > 1:
++            entries: list[tuple[str, int] | None] = [None] * group.world_size
++            torch.distributed.all_gather_object(
++                entries, (lock.path, group.rank), group=group.cpu_group
++            )
++            # Order locks globally by physical GPU UUID path (prevents AB-BA deadlock
++            # under reversed CUDA_VISIBLE_DEVICES) and deduplicate same-GPU ranks.
++            owner_by_path: dict[str, int] = {}
++            for entry in entries:
++                assert entry is not None
++                path, rank = entry
++                if path not in owner_by_path or rank < owner_by_path[path]:
++                    owner_by_path[path] = rank
++            acquired = False
++            for path in sorted(owner_by_path):
++                if owner_by_path[path] == group.rank:
++                    lock.acquire()
++                    acquired = True
++                torch.distributed.barrier(group=group.cpu_group)
++            if acquired:
++                self._auto_kv_lock = lock
++                logger.info("Acquired BitLoom auto-KV startup lock: %s", lock.path)
++            return
++        lock.acquire()
++        self._auto_kv_lock = lock
++        logger.info("Acquired BitLoom auto-KV startup lock: %s", lock.path)
++
++    def _release_auto_kv_lock(self) -> None:
++        lock, self._auto_kv_lock = self._auto_kv_lock, None
++        if lock is not None:
++            lock.release()
++            logger.info("Released BitLoom auto-KV startup lock: %s", lock.path)
++
++    def _resolve_requested_memory(self, external_weight_memory: int | None = None) -> int:
+         fallback_bytes = self._external_weight_charges.fallback_bytes
+         snapshot = self.init_snapshot
+         if fallback_bytes:
+@@ -998,26 +1053,37 @@ class Worker(WorkerBase):
+             # free again, so count it as available for the validation.
+             snapshot = copy.copy(snapshot)
+             snapshot.free_memory += fallback_bytes
+-        return request_memory(
+-            snapshot,
+-            self.cache_config,
+-            self._external_weight_charges.current_bytes,
++        ext = (
++            self._external_weight_charges.current_bytes
++            if external_weight_memory is None
++            else external_weight_memory
+         )
++        if (auto_kv := get_auto_kv_config()) is not None:
++            budget = max(snapshot.free_memory - auto_kv.reserve_bytes - ext, 0)
++            return budget if self.cache_config.enable_extensible_kv_cache else max(budget - auto_kv.margin_bytes, 0)
++        return request_memory(snapshot, self.cache_config, ext)
+ 
+     def extend_kv_cache(self, num_blocks: int) -> None:
+         """Commit the final size of an extensible KV cache."""
+-        extend_kv_cache(self.model_runner, self._kv_cache_config, num_blocks)
+-        self.cache_config.num_gpu_blocks = num_blocks
+-        if getattr(self.model_runner, "adaptive_verification", None) is not None:
+-            # Capture profiled step costs with only a block or two committed,
+-            # so their KV reads hit L2; profile again against the final cache.
+-            self.model_runner.profile_adaptive_verification()
++        try:
++            extend_kv_cache(self.model_runner, self._kv_cache_config, num_blocks)
++            self.cache_config.num_gpu_blocks = num_blocks
++            if getattr(self.model_runner, "adaptive_verification", None) is not None:
++                # Capture profiled step costs with only a block or two committed,
++                # so their KV reads hit L2; profile again against the final cache.
++                self.model_runner.profile_adaptive_verification()
++        finally:
++            self._release_auto_kv_lock()
+ 
+     @instrument(span_name="Warmup (GPU)")
+     def compile_or_warm_up_model(self) -> CompilationTimes:
+         # Warmup forwards record expert load like real ones.
+-        with self.model_runner.eplb.suppress():
+-            return self._compile_or_warm_up_model()
++        try:
++            with self.model_runner.eplb.suppress():
++                return self._compile_or_warm_up_model()
++        except BaseException:
++            self._release_auto_kv_lock()
++            raise
+ 
+     def _compile_or_warm_up_model(self) -> CompilationTimes:
+         if self.cache_config.enable_extensible_kv_cache:
+@@ -1234,8 +1300,11 @@ class Worker(WorkerBase):
+                     self.device,
+                     init_free_memory=self.init_snapshot.free_memory,
+                     requested_memory=int(self.requested_memory),
++                    kv_cache_config=getattr(self, "_kv_cache_config", None),
+                 )
+             )
++        else:
++            self._release_auto_kv_lock()
+ 
+         return CompilationTimes(
+             language_model=self.compilation_config.compilation_time,
+@@ -1790,6 +1859,7 @@ class Worker(WorkerBase):
+             self.model_runner.reset_lora_state()
+ 
+     def shutdown(self) -> None:
++        self._release_auto_kv_lock()
+         gc.unfreeze()
+ 
+         # has_kv_transfer_group can be None during interpreter shutdown.

@@ -1,0 +1,62 @@
+[project]
+name = "bitloom-workspace"
+version = "0.1.0"
+description = "BitLoom: Single-path WxA16 weight compression, QAT transcoding, and fused decode engine for vLLM"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "bitloom-core",
+    "bitloom-packer",
+    "bitloom-kernels",
+    "bitloom-vllm",
+]
+
+[project.urls]
+Homepage = "https://github.com/bitloom/bitloom"
+Repository = "https://github.com/bitloom/bitloom"
+Issues = "https://github.com/bitloom/bitloom/issues"
+Documentation = "https://github.com/bitloom/bitloom/tree/main/docs"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.uv.workspace]
+members = [
+    "packages/core",
+    "packages/packer",
+    "packages/kernels",
+    "packages/vllm-plugin",
+]
+
+[tool.uv.sources]
+bitloom-core = { workspace = true }
+bitloom-packer = { workspace = true }
+bitloom-kernels = { workspace = true }
+bitloom-vllm = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

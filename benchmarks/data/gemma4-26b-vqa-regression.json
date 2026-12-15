@@ -1,0 +1,991 @@
+{
+  "benchmark": "P4-4 (W043): Gemma 4 26B-A4B Multimodal VQA End-to-End Regression (BitLoom Gold EP=2+MTP=2 vs RedHatAI NVFP4 TP=2+MTP=2)",
+  "generated_at": "2026-12-11",
+  "hardware": "2x NVIDIA GeForce RTX 3080 20GB (SM86, 40 GiB total VRAM, 760 GB/s per GPU)",
+  "serving_contract": {
+    "engine": "vllm-bitloom (vllm 0.34.0 V1 Engine, Vision Tower BF16 passthrough for BitLoom)",
+    "max_model_len": 131072,
+    "gpu_memory_utilization": 0.9,
+    "enable_prefix_caching": true,
+    "limit_mm_per_prompt": {
+      "image": 16
+    },
+    "mm_processor_kwargs": {
+      "max_soft_tokens": 280
+    },
+    "temperature": 0.0,
+    "speculative_decoding": "MTP=2 (google/gemma-4-26B-A4B-it-assistant)",
+    "tool_call_parser": "gemma4",
+    "reasoning_parser": "gemma4"
+  },
+  "comparison": {
+    "bitloom_pass_rate": 1.0,
+    "nvfp4_pass_rate": 1.0,
+    "bitloom_mean_ttft_ms": 339.29,
+    "nvfp4_mean_ttft_ms": 244.22,
+    "bitloom_median_ttft_ms": 320.24,
+    "nvfp4_median_ttft_ms": 222.96,
+    "bitloom_mean_decode_tok_s": 236.78,
+    "nvfp4_mean_decode_tok_s": 322.25,
+    "vqa_decode_pct_of_nvfp4": 73.48,
+    "vqa_agg_mtp_alpha_gold": 0.9796,
+    "vqa_agg_mtp_alpha_nvfp4": 0.9425,
+    "vqa_agg_mtp_alpha_delta_pp": 3.71,
+    "sustained_1024_decode_gold_tok_s": 217.26,
+    "sustained_1024_decode_nvfp4_tok_s": 286.62,
+    "sustained_1024_decode_pct_of_nvfp4": 75.8,
+    "sustained_1024_mtp_alpha_gold": 0.8568,
+    "sustained_1024_mtp_alpha_nvfp4": 0.7565,
+    "sustained_1024_mtp_alpha_delta_pp": 10.03,
+    "highres_1024_vram_gold_mib": [
+      16415,
+      16523
+    ],
+    "highres_1024_vram_nvfp4_mib": [
+      17143,
+      17143
+    ]
+  },
+  "runs": {
+    "bitloom_gold_ep2_mtp2": {
+      "label": "bitloom_gold_ep2_mtp2_vqa",
+      "model_dir": "<BITLOOM_GOLD_DIR>",
+      "assistant_dir": "/models/google/gemma-4-26B-A4B-it-assistant",
+      "tp_size": 2,
+      "num_spec_tokens": 2,
+      "max_model_len": 131072,
+      "gpu_mem": 0.9,
+      "max_soft_tokens": 280,
+      "env_tuning": {
+        "VLLM_BITLOOM_GEMMA4_OVERLAP": "fused_ar",
+        "VLLM_BITLOOM_GEMMA4_MOE_EP": "1"
+      },
+      "startup": {
+        "model_memory_gib_per_gpu": 11.73,
+        "model_load_time_s": 65.034834,
+        "kv_cache_gib": 5.28,
+        "kv_cache_tokens": 179775,
+        "max_concurrency": 1.37,
+        "max_concurrency_len": 131072,
+        "cuda_graph_capture_s": 3.0,
+        "startup_wall_s": 133.62,
+        "nvidia_smi_used_mib": [
+          15837,
+          15947
+        ]
+      },
+      "summary": {
+        "passed": 8,
+        "total": 8,
+        "pass_rate": 1.0,
+        "mean_ttft_ms": 339.29,
+        "median_ttft_ms": 320.24,
+        "mean_decode_tok_per_s": 236.78,
+        "median_decode_tok_per_s": 238.63,
+        "total_prompt_tokens": 3228,
+        "total_completion_tokens": 655,
+        "mtp_stats": {
+          "num_drafts": 221,
+          "num_draft_tokens": 442,
+          "num_accepted_tokens": 433,
+          "acceptance_rate_alpha": 0.9796,
+          "mean_accepted_length": 2.9593,
+          "per_pos_acceptance": {
+            "0": 0.9864,
+            "1": 0.9729
+          }
+        }
+      },
+      "sustained_1024_decode": {
+        "image_id": "highres_1024_01",
+        "resolution": "1024x1024",
+        "trials": 3,
+        "prompt_tokens_mean": 318,
+        "output_tokens_per_trial": 192,
+        "ttft_ms": 61.09,
+        "decode_tok_per_s": 217.26,
+        "e2e_tok_per_s": 204.31,
+        "tpot_ms": 4.603,
+        "mtp_stats": {
+          "num_drafts": 213,
+          "num_draft_tokens": 426,
+          "num_accepted_tokens": 365,
+          "acceptance_rate_alpha": 0.8568,
+          "mean_accepted_length": 2.7136,
+          "per_pos_acceptance": {
+            "0": 0.9249,
+            "1": 0.7887
+          }
+        }
+      },
+      "samples": [
+        {
+          "index": 1,
+          "sample_id": "ocr_receipt",
+          "category": "ocr_document",
+          "title": "High-density hardware invoice OCR",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "receipt_01",
+              "width": 840,
+              "height": 640,
+              "png_bytes": 42969,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "order_id": true,
+            "gpu_qty": true,
+            "total_due": true
+          },
+          "detail": "valid JSON, 3/3 fields matched",
+          "prompt_tokens": 329,
+          "completion_tokens": 46,
+          "ttft_ms": 285.85,
+          "total_s": 0.4718,
+          "decode_tok_per_s": 242.02,
+          "tpot_ms": 4.132,
+          "mtp_stats": {
+            "num_drafts": 15,
+            "num_draft_tokens": 30,
+            "num_accepted_tokens": 30,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"order_id\": \"ORD-2026-7491\", \"gpu_qty\": 2, \"total_due\": 1679.94}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 2,
+          "sample_id": "ocr_code_traceback",
+          "category": "ocr_code",
+          "title": "Dark-theme Python code & error traceback OCR",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "traceback_01",
+              "width": 900,
+              "height": 600,
+              "png_bytes": 38350,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "file": true,
+            "error_line": true,
+            "error_type": true
+          },
+          "detail": "valid JSON, 3/3 fields matched",
+          "prompt_tokens": 321,
+          "completion_tokens": 35,
+          "ttft_ms": 288.5,
+          "total_s": 0.4382,
+          "decode_tok_per_s": 227.13,
+          "tpot_ms": 4.403,
+          "mtp_stats": {
+            "num_drafts": 12,
+            "num_draft_tokens": 24,
+            "num_accepted_tokens": 24,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"file\": \"kernel_dispatch.py\", \"error_line\": 44, \"error_type\": \"ZeroDivisionError\"}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 3,
+          "sample_id": "chart_bar_math",
+          "category": "chart_reasoning",
+          "title": "4-column bar chart value extraction & arithmetic",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "bar_chart_01",
+              "width": 880,
+              "height": 620,
+              "png_bytes": 22471,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "Q1": true,
+            "Q2": true,
+            "Q3": true,
+            "Q4": true,
+            "diff_q4_q1": true,
+            "sum_q2_q3": true,
+            "max_quarter": true
+          },
+          "detail": "valid JSON, 7/7 fields matched",
+          "prompt_tokens": 409,
+          "completion_tokens": 79,
+          "ttft_ms": 330.0,
+          "total_s": 0.6529,
+          "decode_tok_per_s": 241.53,
+          "tpot_ms": 4.14,
+          "mtp_stats": {
+            "num_drafts": 26,
+            "num_draft_tokens": 52,
+            "num_accepted_tokens": 52,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"Q1\": 120, \"Q2\": 185, \"Q3\": 150, \"Q4\": 260, \"max_quarter\": \"Q4\", \"diff_q4_q1\": 140, \"sum_q2_q3\": 335}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 4,
+          "sample_id": "chart_line_trend",
+          "category": "chart_reasoning",
+          "title": "4-point line chart extraction & min/max/range math",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "line_chart_01",
+              "width": 880,
+              "height": 620,
+              "png_bytes": 22722,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "M1": true,
+            "M2": true,
+            "M3": true,
+            "M4": true,
+            "min_val": true,
+            "max_val": true,
+            "range": true
+          },
+          "detail": "valid JSON, 7/7 fields matched",
+          "prompt_tokens": 387,
+          "completion_tokens": 63,
+          "ttft_ms": 326.45,
+          "total_s": 0.588,
+          "decode_tok_per_s": 237.01,
+          "tpot_ms": 4.219,
+          "mtp_stats": {
+            "num_drafts": 21,
+            "num_draft_tokens": 42,
+            "num_accepted_tokens": 42,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"M1\": 42, \"M2\": 68, \"M3\": 55, \"M4\": 94, \"min_val\": 42, \"max_val\": 94, \"range\": 52}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 5,
+          "sample_id": "spatial_geometry",
+          "category": "spatial_counting",
+          "title": "Colored geometric shape counting & spatial relations",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "geometry_01",
+              "width": 840,
+              "height": 600,
+              "png_bytes": 6545,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "red_circles": true,
+            "blue_squares": true,
+            "green_triangles": true,
+            "total_shapes": true,
+            "red_circles_side": true,
+            "green_triangle_relative_to_blue_squares": true
+          },
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 371,
+          "completion_tokens": 65,
+          "ttft_ms": 301.75,
+          "total_s": 0.5781,
+          "decode_tok_per_s": 231.56,
+          "tpot_ms": 4.318,
+          "mtp_stats": {
+            "num_drafts": 22,
+            "num_draft_tokens": 44,
+            "num_accepted_tokens": 44,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"red_circles\": 3, \"blue_squares\": 2, \"green_triangles\": 1, \"total_shapes\": 6, \"red_circles_side\": \"left\", \"green_triangle_relative_to_blue_squares\": \"below\"}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 6,
+          "sample_id": "multi_image_diff",
+          "category": "multi_image",
+          "title": "Dual-image server configuration diff to strict JSON",
+          "num_images": 2,
+          "images": [
+            {
+              "image_id": "rack_v1",
+              "width": 800,
+              "height": 540,
+              "png_bytes": 28503,
+              "backend": "pillow"
+            },
+            {
+              "image_id": "rack_v2",
+              "width": 800,
+              "height": 540,
+              "png_bytes": 28873,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "changed_fields": true,
+            "v1_precision": true,
+            "v2_precision": true,
+            "v1_port": true,
+            "v2_port": true
+          },
+          "detail": "valid JSON, 5/5 fields matched",
+          "prompt_tokens": 629,
+          "completion_tokens": 82,
+          "ttft_ms": 524.32,
+          "total_s": 0.8608,
+          "decode_tok_per_s": 240.7,
+          "tpot_ms": 4.155,
+          "mtp_stats": {
+            "num_drafts": 27,
+            "num_draft_tokens": 54,
+            "num_accepted_tokens": 54,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\n  \"changed_fields\": [\n    \"PRECISION\",\n    \"PORT\"\n  ],\n  \"v1_precision\": \"BF16\",\n  \"v2_precision\": \"GOLD\",\n  \"v1_port\": 8000,\n  \"v2_port\": 8080\n}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 7,
+          "sample_id": "vision_thinking_tool",
+          "category": "vision_thinking_tool",
+          "title": "Vision + Thinking + get_weather tool-calling joint task",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "weather_board_01",
+              "width": 840,
+              "height": 560,
+              "png_bytes": 27988,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": true,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "reasoning_nonempty": true,
+            "tool_name_match": true,
+            "city_match": true,
+            "unit_match": true
+          },
+          "detail": "reasoning_len=583, tool_calls=1, args={'city': 'Kyoto', 'unit': 'celsius'}",
+          "prompt_tokens": 427,
+          "completion_tokens": 239,
+          "ttft_ms": 343.44,
+          "total_s": 1.3605,
+          "decode_tok_per_s": 234.02,
+          "tpot_ms": 4.273,
+          "mtp_stats": {
+            "num_drafts": 83,
+            "num_draft_tokens": 166,
+            "num_accepted_tokens": 157,
+            "acceptance_rate_alpha": 0.9458,
+            "mean_accepted_length": 2.8916,
+            "per_pos_acceptance": {
+              "0": 0.9639,
+              "1": 0.9277
+            }
+          },
+          "raw_content": "The city is Kyoto, the temperature unit is celsius, and the sensor temperature of 27 C exceeds 25 C.\n\n",
+          "raw_reasoning": "The user wants me to analyze an image of a \"WEATHER SENSOR BOARD\" and then perform a specific action.\n\n1.  **Analyze the image:**\n    *   **CITY:** Kyoto\n    *   **SENSOR TEMP:** 27 C\n    *   **UNIT:** celsius\n    *   **ACTION:** CALL get_weather FOR Kyoto\n\n2.  **Reasoning steps requested:**\n    *  ",
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-bb145c54079937a5",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\": \"Kyoto\", \"unit\": \"celsius\"}"
+              }
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "sample_id": "highres_1024_detail",
+          "category": "highres_detail",
+          "title": "1024x1024 high-resolution 4-quadrant detail & checksum",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "highres_1024_01",
+              "width": 1024,
+              "height": 1024,
+              "png_bytes": 51523,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "A": true,
+            "B": true,
+            "C": true,
+            "D": true,
+            "checksum": true
+          },
+          "detail": "valid JSON, 5/5 fields matched",
+          "prompt_tokens": 355,
+          "completion_tokens": 46,
+          "ttft_ms": 314.02,
+          "total_s": 0.5013,
+          "decode_tok_per_s": 240.25,
+          "tpot_ms": 4.162,
+          "mtp_stats": {
+            "num_drafts": 15,
+            "num_draft_tokens": 30,
+            "num_accepted_tokens": 30,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"A\": \"K74\", \"B\": \"M39\", \"C\": \"P82\", \"D\": \"X56\", \"checksum\": 251}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null,
+          "nvidia_smi_used_mib": [
+            16415,
+            16523
+          ]
+        }
+      ]
+    },
+    "redhat_nvfp4_tp2_mtp2": {
+      "label": "redhat_nvfp4_tp2_mtp2_vqa",
+      "model_dir": "/models/RedHatAI/gemma-4-26B-A4B-it-NVFP4",
+      "assistant_dir": "/models/google/gemma-4-26B-A4B-it-assistant",
+      "tp_size": 2,
+      "num_spec_tokens": 2,
+      "max_model_len": 131072,
+      "gpu_mem": 0.9,
+      "max_soft_tokens": 280,
+      "env_tuning": {
+        "VLLM_BITLOOM_GEMMA4_OVERLAP": null,
+        "VLLM_BITLOOM_GEMMA4_MOE_EP": null
+      },
+      "startup": {
+        "model_memory_gib_per_gpu": 9.53,
+        "model_load_time_s": 150.200004,
+        "kv_cache_gib": 7.28,
+        "kv_cache_tokens": 381936,
+        "max_concurrency": 2.91,
+        "max_concurrency_len": 131072,
+        "cuda_graph_capture_s": 3.0,
+        "startup_wall_s": 213.07,
+        "nvidia_smi_used_mib": [
+          17037,
+          17037
+        ]
+      },
+      "summary": {
+        "passed": 8,
+        "total": 8,
+        "pass_rate": 1.0,
+        "mean_ttft_ms": 244.22,
+        "median_ttft_ms": 222.96,
+        "mean_decode_tok_per_s": 322.25,
+        "median_decode_tok_per_s": 327.58,
+        "total_prompt_tokens": 3228,
+        "total_completion_tokens": 654,
+        "mtp_stats": {
+          "num_drafts": 226,
+          "num_draft_tokens": 452,
+          "num_accepted_tokens": 426,
+          "acceptance_rate_alpha": 0.9425,
+          "mean_accepted_length": 2.885,
+          "per_pos_acceptance": {
+            "0": 0.9558,
+            "1": 0.9292
+          }
+        }
+      },
+      "sustained_1024_decode": {
+        "image_id": "highres_1024_01",
+        "resolution": "1024x1024",
+        "trials": 3,
+        "prompt_tokens_mean": 318,
+        "output_tokens_per_trial": 192,
+        "ttft_ms": 53.68,
+        "decode_tok_per_s": 286.62,
+        "e2e_tok_per_s": 267.55,
+        "tpot_ms": 3.489,
+        "mtp_stats": {
+          "num_drafts": 230,
+          "num_draft_tokens": 460,
+          "num_accepted_tokens": 348,
+          "acceptance_rate_alpha": 0.7565,
+          "mean_accepted_length": 2.513,
+          "per_pos_acceptance": {
+            "0": 0.8435,
+            "1": 0.6696
+          }
+        }
+      },
+      "samples": [
+        {
+          "index": 1,
+          "sample_id": "ocr_receipt",
+          "category": "ocr_document",
+          "title": "High-density hardware invoice OCR",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "receipt_01",
+              "width": 840,
+              "height": 640,
+              "png_bytes": 42969,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "order_id": true,
+            "gpu_qty": true,
+            "total_due": true
+          },
+          "detail": "valid JSON, 3/3 fields matched",
+          "prompt_tokens": 329,
+          "completion_tokens": 46,
+          "ttft_ms": 207.4,
+          "total_s": 0.3435,
+          "decode_tok_per_s": 330.53,
+          "tpot_ms": 3.025,
+          "mtp_stats": {
+            "num_drafts": 15,
+            "num_draft_tokens": 30,
+            "num_accepted_tokens": 30,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"order_id\": \"ORD-2026-7491\", \"gpu_qty\": 2, \"total_due\": 1679.94}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 2,
+          "sample_id": "ocr_code_traceback",
+          "category": "ocr_code",
+          "title": "Dark-theme Python code & error traceback OCR",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "traceback_01",
+              "width": 900,
+              "height": 600,
+              "png_bytes": 38350,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "file": true,
+            "error_line": true,
+            "error_type": true
+          },
+          "detail": "valid JSON, 3/3 fields matched",
+          "prompt_tokens": 321,
+          "completion_tokens": 35,
+          "ttft_ms": 202.75,
+          "total_s": 0.3116,
+          "decode_tok_per_s": 312.46,
+          "tpot_ms": 3.2,
+          "mtp_stats": {
+            "num_drafts": 12,
+            "num_draft_tokens": 24,
+            "num_accepted_tokens": 24,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"file\": \"kernel_dispatch.py\", \"error_line\": 44, \"error_type\": \"ZeroDivisionError\"}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 3,
+          "sample_id": "chart_bar_math",
+          "category": "chart_reasoning",
+          "title": "4-column bar chart value extraction & arithmetic",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "bar_chart_01",
+              "width": 880,
+              "height": 620,
+              "png_bytes": 22471,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "Q1": true,
+            "Q2": true,
+            "Q3": true,
+            "Q4": true,
+            "diff_q4_q1": true,
+            "sum_q2_q3": true,
+            "max_quarter": true
+          },
+          "detail": "valid JSON, 7/7 fields matched",
+          "prompt_tokens": 409,
+          "completion_tokens": 79,
+          "ttft_ms": 221.92,
+          "total_s": 0.4581,
+          "decode_tok_per_s": 330.25,
+          "tpot_ms": 3.028,
+          "mtp_stats": {
+            "num_drafts": 26,
+            "num_draft_tokens": 52,
+            "num_accepted_tokens": 52,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"Q1\": 120, \"Q2\": 185, \"Q3\": 150, \"Q4\": 260, \"max_quarter\": \"Q4\", \"diff_q4_q1\": 140, \"sum_q2_q3\": 335}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 4,
+          "sample_id": "chart_line_trend",
+          "category": "chart_reasoning",
+          "title": "4-point line chart extraction & min/max/range math",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "line_chart_01",
+              "width": 880,
+              "height": 620,
+              "png_bytes": 22722,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "M1": true,
+            "M2": true,
+            "M3": true,
+            "M4": true,
+            "min_val": true,
+            "max_val": true,
+            "range": true
+          },
+          "detail": "valid JSON, 7/7 fields matched",
+          "prompt_tokens": 387,
+          "completion_tokens": 63,
+          "ttft_ms": 224.0,
+          "total_s": 0.4145,
+          "decode_tok_per_s": 325.41,
+          "tpot_ms": 3.073,
+          "mtp_stats": {
+            "num_drafts": 21,
+            "num_draft_tokens": 42,
+            "num_accepted_tokens": 42,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"M1\": 42, \"M2\": 68, \"M3\": 55, \"M4\": 94, \"min_val\": 42, \"max_val\": 94, \"range\": 52}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 5,
+          "sample_id": "spatial_geometry",
+          "category": "spatial_counting",
+          "title": "Colored geometric shape counting & spatial relations",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "geometry_01",
+              "width": 840,
+              "height": 600,
+              "png_bytes": 6545,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "red_circles": true,
+            "blue_squares": true,
+            "green_triangles": true,
+            "total_shapes": true,
+            "red_circles_side": true,
+            "green_triangle_relative_to_blue_squares": true
+          },
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 371,
+          "completion_tokens": 65,
+          "ttft_ms": 218.68,
+          "total_s": 0.4194,
+          "decode_tok_per_s": 318.82,
+          "tpot_ms": 3.137,
+          "mtp_stats": {
+            "num_drafts": 22,
+            "num_draft_tokens": 44,
+            "num_accepted_tokens": 44,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"red_circles\": 3, \"blue_squares\": 2, \"green_triangles\": 1, \"total_shapes\": 6, \"red_circles_side\": \"left\", \"green_triangle_relative_to_blue_squares\": \"below\"}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 6,
+          "sample_id": "multi_image_diff",
+          "category": "multi_image",
+          "title": "Dual-image server configuration diff to strict JSON",
+          "num_images": 2,
+          "images": [
+            {
+              "image_id": "rack_v1",
+              "width": 800,
+              "height": 540,
+              "png_bytes": 28503,
+              "backend": "pillow"
+            },
+            {
+              "image_id": "rack_v2",
+              "width": 800,
+              "height": 540,
+              "png_bytes": 28873,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "changed_fields": true,
+            "v1_precision": true,
+            "v2_precision": true,
+            "v1_port": true,
+            "v2_port": true
+          },
+          "detail": "valid JSON, 5/5 fields matched",
+          "prompt_tokens": 629,
+          "completion_tokens": 82,
+          "ttft_ms": 405.19,
+          "total_s": 0.6508,
+          "decode_tok_per_s": 329.74,
+          "tpot_ms": 3.033,
+          "mtp_stats": {
+            "num_drafts": 27,
+            "num_draft_tokens": 54,
+            "num_accepted_tokens": 54,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\n  \"changed_fields\": [\n    \"PRECISION\",\n    \"PORT\"\n  ],\n  \"v1_precision\": \"BF16\",\n  \"v2_precision\": \"GOLD\",\n  \"v1_port\": 8000,\n  \"v2_port\": 8080\n}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null
+        },
+        {
+          "index": 7,
+          "sample_id": "vision_thinking_tool",
+          "category": "vision_thinking_tool",
+          "title": "Vision + Thinking + get_weather tool-calling joint task",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "weather_board_01",
+              "width": 840,
+              "height": 560,
+              "png_bytes": 27988,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": true,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "reasoning_nonempty": true,
+            "tool_name_match": true,
+            "city_match": true,
+            "unit_match": true
+          },
+          "detail": "reasoning_len=582, tool_calls=1, args={'city': 'Kyoto', 'unit': 'celsius'}",
+          "prompt_tokens": 427,
+          "completion_tokens": 238,
+          "ttft_ms": 232.18,
+          "total_s": 1.021,
+          "decode_tok_per_s": 300.45,
+          "tpot_ms": 3.328,
+          "mtp_stats": {
+            "num_drafts": 88,
+            "num_draft_tokens": 176,
+            "num_accepted_tokens": 150,
+            "acceptance_rate_alpha": 0.8523,
+            "mean_accepted_length": 2.7045,
+            "per_pos_acceptance": {
+              "0": 0.8864,
+              "1": 0.8182
+            }
+          },
+          "raw_content": "The city is Kyoto, the temperature unit is celsius, and the sensor temperature of 27 C exceeds 25 C.\n\n",
+          "raw_reasoning": "The user wants me to analyze a \"WEATHER SENSOR BOARD\" image.\n\n1.  **Identify the city:** The image says \"CITY: Kyoto\".\n2.  **Identify the unit:** The image says \"UNIT: celsius\".\n3.  **Identify the sensor temperature:** The image says \"SENSOR TEMP: 27 C\".\n4.  **Check if temperature exceeds 25 C:** 27",
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-89142abd109f3520",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\": \"Kyoto\", \"unit\": \"celsius\"}"
+              }
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "sample_id": "highres_1024_detail",
+          "category": "highres_detail",
+          "title": "1024x1024 high-resolution 4-quadrant detail & checksum",
+          "num_images": 1,
+          "images": [
+            {
+              "image_id": "highres_1024_01",
+              "width": 1024,
+              "height": 1024,
+              "png_bytes": 51523,
+              "backend": "pillow"
+            }
+          ],
+          "enable_thinking": false,
+          "passed": true,
+          "score": 1.0,
+          "checks": {
+            "A": true,
+            "B": true,
+            "C": true,
+            "D": true,
+            "checksum": true
+          },
+          "detail": "valid JSON, 5/5 fields matched",
+          "prompt_tokens": 355,
+          "completion_tokens": 46,
+          "ttft_ms": 241.68,
+          "total_s": 0.3779,
+          "decode_tok_per_s": 330.3,
+          "tpot_ms": 3.028,
+          "mtp_stats": {
+            "num_drafts": 15,
+            "num_draft_tokens": 30,
+            "num_accepted_tokens": 30,
+            "acceptance_rate_alpha": 1.0,
+            "mean_accepted_length": 3.0,
+            "per_pos_acceptance": {
+              "0": 1.0,
+              "1": 1.0
+            }
+          },
+          "raw_content": "```json\n{\"A\": \"K74\", \"B\": \"M39\", \"C\": \"P82\", \"D\": \"X56\", \"checksum\": 251}\n```",
+          "raw_reasoning": null,
+          "tool_calls": null,
+          "nvidia_smi_used_mib": [
+            17143,
+            17143
+          ]
+        }
+      ]
+    }
+  }
+}

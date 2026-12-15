@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BitLoom 终态量化格式规范与底层原理图解</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --surface: #121826;
+    --surface-2: #182133;
+    --border: #263248;
+    --text: #e6edf7;
+    --muted: #93a4bd;
+    --accent: #38bdf8;
+    --accent-2: #a78bfa;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --cyan: #22d3ee;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 80% -10%, rgba(56,189,248,.10), transparent 60%),
+                radial-gradient(900px 500px at 10% 10%, rgba(167,139,250,.08), transparent 55%),
+                var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.65;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: rgba(56,189,248,.10);
+    color: #bae6fd;
+    padding: 0.14em 0.42em;
+    border-radius: 5px;
+    border: 1px solid rgba(56,189,248,.18);
+  }
+  pre {
+    background: #080c13;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.8px;
+    line-height: 1.55;
+    color: #dbeafe;
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    max-width: 1420px;
+    margin: 0 auto;
+    gap: 28px;
+    padding: 24px 28px 80px;
+  }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; padding: 16px; }
+    .sidebar { position: static !important; max-height: none !important; }
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 20px;
+    align-self: start;
+    background: rgba(18, 24, 38, 0.86);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 16px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: 0.02em;
+    margin-bottom: 6px;
+  }
+  .brand-dot {
+    width: 11px; height: 11px; border-radius: 3px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 0 12px rgba(56,189,248,.6);
+  }
+  .brand-sub { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+  .nav-group { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 14px 0 6px; }
+  .sidebar nav a {
+    display: block;
+    padding: 6px 10px;
+    border-radius: 7px;
+    color: #cbd5e1;
+    font-size: 13.5px;
+    margin: 2px 0;
+  }
+  .sidebar nav a:hover { background: var(--surface-2); color: #fff; text-decoration: none; }
+
+  main { min-width: 0; }
+  .hero {
+    background: linear-gradient(135deg, rgba(24,33,51,.95), rgba(14,20,34,.95));
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: -60px; top: -60px;
+    width: 240px; height: 240px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(56,189,248,.16), transparent 70%);
+    pointer-events: none;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .badge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid;
+  }
+  .b-blue { color: #7dd3fc; background: rgba(56,189,248,.12); border-color: rgba(56,189,248,.35); }
+  .b-green { color: #6ee7b7; background: rgba(52,211,153,.12); border-color: rgba(52,211,153,.35); }
+  .b-purple { color: #c4b5fd; background: rgba(167,139,250,.12); border-color: rgba(167,139,250,.35); }
+  .b-amber { color: #fcd34d; background: rgba(251,191,36,.12); border-color: rgba(251,191,36,.35); }
+  .b-rose { color: #fda4af; background: rgba(251,113,133,.12); border-color: rgba(251,113,133,.35); }
+
+  h1 { margin: 0 0 10px; font-size: 28px; line-height: 1.25; }
+  h2 {
+    margin: 34px 0 14px;
+    font-size: 21px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h2 .sec-num {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    background: rgba(56,189,248,.12);
+    border: 1px solid rgba(56,189,248,.3);
+    border-radius: 6px;
+    padding: 2px 7px;
+  }
+  h3 { margin: 22px 0 10px; font-size: 16.5px; color: #f1f5f9; }
+  p { margin: 8px 0 12px; color: #cbd5e1; }
+  .lead { font-size: 15.5px; color: #cbd5e1; max-width: 88ch; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 860px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .card-title { font-weight: 700; font-size: 15px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .metric-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .metric-label { font-size: 12px; color: var(--muted); }
+  .metric-val { font-family: var(--mono); font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
+  .metric-sub { font-size: 12px; color: #94a3b8; }
+
+  .callout {
+    border-left: 3.5px solid var(--accent);
+    background: rgba(56,189,248,.07);
+    border-radius: 0 10px 10px 0;
+    padding: 12px 16px;
+    margin: 14px 0;
+    font-size: 14px;
+  }
+  .callout.warn { border-left-color: var(--amber); background: rgba(251,191,36,.07); }
+  .callout.danger { border-left-color: var(--rose); background: rgba(251,113,133,.07); }
+  .callout.ok { border-left-color: var(--green); background: rgba(52,211,153,.07); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    margin: 12px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: var(--surface-2); color: #e2e8f0; font-weight: 600; font-size: 12.5px; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  tr:last-child td { border-bottom: none; }
+  tr.hl { background: rgba(52,211,153,.10); }
+  tr.hl td { color: #ecfdf5; font-weight: 600; }
+
+  /* Bitfield Visualizer */
+  .bit-diagram {
+    background: #090d15;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 14px 0;
+    overflow-x: auto;
+  }
+  .bit-caption { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .bit-row {
+    display: flex;
+    gap: 4px;
+    align-items: stretch;
+    margin-bottom: 8px;
+    min-width: 640px;
+  }
+  .bit-cell {
+    flex: 1;
+    border-radius: 7px;
+    padding: 7px 6px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    border: 1px solid;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .bit-cell small { font-size: 10px; opacity: 0.8; margin-top: 2px; }
+  .c-norm { background: rgba(56,189,248,.13); border-color: rgba(56,189,248,.4); color: #bae6fd; }
+  .c-esc  { background: rgba(251,113,133,.18); border-color: rgba(251,113,133,.55); color: #fecdd3; font-weight: 700; }
+  .c-meta { background: rgba(167,139,250,.15); border-color: rgba(167,139,250,.45); color: #ddd6fe; }
+  .c-exp  { background: rgba(251,191,36,.15); border-color: rgba(251,191,36,.45); color: #fde68a; }
+  .c-man  { background: rgba(52,211,153,.14); border-color: rgba(52,211,153,.42); color: #a7f3d0; }
+
+  .svg-wrap {
+    background: #090d15;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin: 14px 0;
+    overflow-x: auto;
+  }
+  svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+
+  /* Interactive Controls */
+  .calc-box {
+    background: linear-gradient(180deg, #141c2c, #0f1624);
+    border: 1px solid #2d3e5e;
+    border-radius: 14px;
+    padding: 20px;
+    margin: 14px 0;
+  }
+  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin-bottom: 16px; }
+  @media (max-width: 720px) { .controls { grid-template-columns: 1fr; } }
+  .ctrl label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #cbd5e1;
+    margin-bottom: 6px;
+  }
+  .ctrl label span.val { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  select {
+    width: 100%;
+    background: #090d15;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab-btn {
+    background: var(--surface-2);
+    color: #cbd5e1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: rgba(56,189,248,.18);
+    color: #e0f2fe;
+    border-color: var(--accent);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .footer-note { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-dot"></span>BitLoom Format v2</div>
+    <div class="brand-sub">Single-Path WxA16 · Format v2 ("0.2") 终态图解<br/>派生自 ADR 0001–0005 &amp; format-spec.md</div>
+    <nav>
+      <div class="nav-group">总体架构</div>
+      <a href="#overview">01. 终态战略与单路径 WxA16</a>
+      <a href="#pipeline">02. 端到端数据流与零 HBM 回写</a>
+      <div class="nav-group">四大物理原语（v1 / v2 位级规范）</div>
+      <a href="#escape-int6">03. escape_int7_v2（PTQ 主力）</a>
+      <a href="#qat-mxfp4">04. qat_mxfp4_v2（QAT 无损转译）</a>
+      <a href="#bitmap-fp">05. bitmap_bf16 / bitmap_fp8（无损）</a>
+      <a href="#plain-int">06. plain_int &amp; 反向 MoE 超级专家</a>
+      <div class="nav-group">科学依据与实测</div>
+      <a href="#sinq-vs-hadamard">07. 为何用 SINQ 而禁用 Hadamard</a>
+      <a href="#gate1-data">08. BitLoom v2 旗舰实测与消融</a>
+      <div class="nav-group">工具与落盘契约</div>
+      <a href="#calculators">09. 交互式位宽 / MoE B* 计算器</a>
+      <a href="#checkpoint">10. Format v2 落盘与演进</a>
+    </nav>
+  </aside>
+
+  <main>
+    <section class="hero" id="overview">
+      <div class="badges">
+        <span class="badge b-blue">Format v2 ("0.2") · Single-Path WxA16</span>
+        <span class="badge b-green">All 25 Ops · 100% 0B Register Spill</span>
+        <span class="badge b-purple">5-SM Zero-csrc Docker :v2 (140.6 ms)</span>
+        <span class="badge b-amber">SM80 / SM86 / SM89 / SM90 / SM120</span>
+      </div>
+      <h1>BitLoom v2 量化格式规范与底层原理图解</h1>
+      <p class="lead">
+        BitLoom v2（<code>format_version="0.2"</code>）精准狙击 <strong>NVFP4 与 FP8 之间的真空带</strong>：
+        以 <strong>~4.95–5.60 bpw</strong> 物理显存与带宽，从原生 BF16 母版零校准直压，达到<strong>逼近 BF16、KL 比 NVFP4 低 3.27×–3.58×</strong> 的准无损精度，并让 PTQ（<code>escape_int7_v2</code>）、4-bit QAT（<code>qat_mxfp4_v2</code>）与 0-ULP 喉咙层（<code>bitmap_bf16/fp8</code>）全部收口到同一条零 HBM 回写、<strong>100% 0B Spill</strong> 的寄存器融合流水线。
+      </p>
+      <div class="grid-4" style="margin-top:18px;">
+        <div class="metric-card">
+          <div class="metric-label">主力 PTQ (escape_int7_v2)</div>
+          <div class="metric-val" style="color:var(--accent);">4.95 bpw</div>
+          <div class="metric-sub">4/5/6-bit 动态位宽 + 64 块页融合 u14+2b</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Qwen3.5-4B KL / SQNR</div>
+          <div class="metric-val" style="color:var(--green);">0.0159</div>
+          <div class="metric-sub">26.06 dB · 比 NVFP4 低 3.27× (5.22b: 3.58×)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">QAT 4-bit 无损 (qat_mxfp4_v2)</div>
+          <div class="metric-val" style="color:var(--amber);">4.09 bpw</div>
+          <div class="metric-sub">Top-7 UE8M0 · 0-ULP 比 NVFP4 更小</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">5-SM 预编译融合核</div>
+          <div class="metric-val" style="color:var(--accent-2);">0B Spill</div>
+          <div class="metric-sub">25 算子 · SM86/89/120 · 140.6 ms 加载</div>
+        </div>
+      </div>
+    </section>
+
+    <h2><span class="sec-num">01</span> 生态位对比：为什么是“单路径 WxA16 + 四原语 IR”？</h2>
+    <p>
+      训练越来越充分的现代低 Loss 模型（如 Qwen3.5、DeepSeek-V4.1）单参数信息熵已趋于饱和。
+      4-bit E2M1（NVFP4，仅 15 个非均匀刻度）在精细推理/代码/工具调用上容易产生“表面流利、深层降智”的误差累积，且硬件强绑定 Blackwell；而 FP8 在 Ampere 上无原生算力且仍占 8 bpw。
+      BitLoom 选择<strong>全仓单路径 WxA16（BF16 主力）</strong>，彻底放弃双路径 <code>WxA8/WxA16</code> 带来的 3–4× 内存排布/CUDA Graph/数值契约复杂度。
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>方案</th>
+          <th>实效位宽</th>
+          <th>免校准</th>
+          <th>硬件绑定</th>
+          <th>激活误差</th>
+          <th>生态位与定位</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>NVFP4 (E2M1 g=16)</code></td>
+          <td class="num">4.5–4.7 bpw</td>
+          <td>部分</td>
+          <td>强绑定 Blackwell (SM100)</td>
+          <td>W4A4 有 / W4A16 无</td>
+          <td>低 Loss 模型精度掉点明显；Ampere 上吃不到硬件 FP4</td>
+        </tr>
+        <tr class="hl">
+          <td><code>BitLoom escape_int7_v2</code>（主力）</td>
+          <td class="num">4.95 bpw</td>
+          <td>100%（SINQ+非线性 RD）</td>
+          <td>跨代通用（SM80–120）</td>
+          <td>零（Decode BF16 / Prefill 0-ULP FP8）</td>
+          <td><strong>狙击 NVFP4 与 FP8 真空带</strong>：4/5/6-bit 动态位宽 + 64 块页融合 <code>u14+2b</code>，KL 比 NVFP4 低 3.27×</td>
+        </tr>
+        <tr>
+          <td><code>BitLoom qat_mxfp4_v2</code></td>
+          <td class="num">4.09 (L2 ~3.65)</td>
+          <td>原生 QAT</td>
+          <td>跨代通用（SM80–120）</td>
+          <td>零（LUT+Top-7 UE8M0 指数加）</td>
+          <td>DeepSeek 类 QAT-FP4 权重 0-ULP 跨架构转译，比原生 NVFP4 更小且 SM86 快 3.82×</td>
+        </tr>
+        <tr>
+          <td><code>BitLoom bitmap_bf16 / fp8</code></td>
+          <td class="num">12.16 / 7.2–7.4 bpw</td>
+          <td>100% 0-ULP 无损</td>
+          <td>跨代通用（SM80–120）</td>
+          <td>零（比特级无损）</td>
+          <td>专供 <code>lm_head</code>、MTP/DFlash2 草稿、Super Experts 与 Video DiT（<code>44.0 TFLOPS</code>）</td>
+        </tr>
+        <tr>
+          <td><code>FP8 E4M3</code></td>
+          <td class="num">8.0 bpw</td>
+          <td>是</td>
+          <td>Hopper/Ada/Blackwell</td>
+          <td>低</td>
+          <td>业界无损标杆，但显存比 BitLoom 多占 ~50%</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 id="pipeline"><span class="sec-num">02</span> 端到端数据流：离线算法、IR 契约与片上融合执行</h2>
+    <p>
+      所有格式共享同一套 <code>bitloom_core.schema</code> IR 与同一条 GPU <code>mma.sync.m16n8k16</code>（BF16 输入 → FP32 累加）骨架，唯一区别仅在于<strong>寄存器前端如何把紧凑比特流解包成 BF16</strong>。
+    </p>
+    <div class="svg-wrap">
+      <svg viewBox="0 0 1080 340" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+          </marker>
+          <marker id="arrow-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+          </marker>
+        </defs>
+
+        <!-- Stage 1 -->
+        <rect x="14" y="18" width="230" height="304" rx="12" fill="#121826" stroke="#263248" stroke-width="1.5"/>
+        <text x="28" y="44" fill="#38bdf8" font-size="13" font-weight="700">1. 离线压缩器 (bitloom-packer)</text>
+        <text x="28" y="62" fill="#93a4bd" font-size="11">纯 Python / 无校准集 / 零 vLLM 依赖</text>
+
+        <rect x="28" y="78" width="202" height="58" rx="8" fill="#182133" stroke="#38bdf8" stroke-opacity=".5"/>
+        <text x="40" y="100" fill="#e6edf7" font-size="12" font-weight="700">BF16 原生权重 → SINQ 均衡</text>
+        <text x="40" y="118" fill="#93a4bd" font-size="10.5">列缩放吸收进前置 RMSNorm</text>
+        <text x="40" y="130" fill="#fb7185" font-size="10">✕ 禁止 Hadamard（保留低熵重尾）</text>
+
+        <rect x="28" y="148" width="202" height="46" rx="8" fill="#182133" stroke="#a78bfa" stroke-opacity=".5"/>
+        <text x="40" y="168" fill="#e6edf7" font-size="12" font-weight="700">QAT-FP4 权重 → 零损重排</text>
+        <text x="40" y="185" fill="#93a4bd" font-size="10.5">保留 E2M1 + UE8M0 (g=32)</text>
+
+        <rect x="28" y="206" width="202" height="46" rx="8" fill="#182133" stroke="#fbbf24" stroke-opacity=".5"/>
+        <text x="40" y="226" fill="#e6edf7" font-size="12" font-weight="700">敏感/保留层 → 指数位图压缩</text>
+        <text x="40" y="243" fill="#93a4bd" font-size="10.5">lm_head / Router / Super Experts</text>
+
+        <rect x="28" y="264" width="202" height="44" rx="8" fill="#182133" stroke="#34d399" stroke-opacity=".5"/>
+        <text x="40" y="284" fill="#e6edf7" font-size="12" font-weight="700">MoE 敏感度探针 (moe_probe)</text>
+        <text x="40" y="300" fill="#93a4bd" font-size="10.5">按离群度 w_i 筛选 m≤4 超级专家</text>
+
+        <!-- Stage 2 -->
+        <rect x="278" y="18" width="215" height="304" rx="12" fill="#121826" stroke="#38bdf8" stroke-width="1.5"/>
+        <text x="292" y="44" fill="#7dd3fc" font-size="13" font-weight="700">2. 统一格式 IR (bitloom-core)</text>
+        <text x="292" y="62" fill="#93a4bd" font-size="11">稳定物理契约 · 隔离算法演进</text>
+
+        <rect x="292" y="82" width="187" height="36" rx="7" fill="#0d2238" stroke="#38bdf8"/>
+        <text x="304" y="104" fill="#bae6fd" font-size="12" font-family="monospace">bitloom_config.json</text>
+
+        <rect x="292" y="130" width="187" height="36" rx="7" fill="#182133" stroke="#38bdf8" stroke-opacity=".6"/>
+        <text x="304" y="152" fill="#e6edf7" font-size="12" font-family="monospace">escape_int6 (INT7)</text>
+
+        <rect x="292" y="176" width="187" height="36" rx="7" fill="#182133" stroke="#a78bfa" stroke-opacity=".6"/>
+        <text x="304" y="198" fill="#e6edf7" font-size="12" font-family="monospace">qat_mxfp4</text>
+
+        <rect x="292" y="222" width="187" height="36" rx="7" fill="#182133" stroke="#fbbf24" stroke-opacity=".6"/>
+        <text x="304" y="244" fill="#e6edf7" font-size="12" font-family="monospace">bitmap_bf16_fp8</text>
+
+        <rect x="292" y="268" width="187" height="36" rx="7" fill="#182133" stroke="#64748b"/>
+        <text x="304" y="290" fill="#cbd5e1" font-size="12" font-family="monospace">plain_int (透传基线)</text>
+
+        <!-- Arrows 1 -> 2 -->
+        <line x1="244" y1="150" x2="274" y2="150" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+        <line x1="244" y1="194" x2="274" y2="194" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+        <line x1="244" y1="240" x2="274" y2="240" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+
+        <!-- Stage 3: GPU Fused Register Decode -->
+        <rect x="528" y="18" width="335" height="304" rx="12" fill="#121826" stroke="#34d399" stroke-width="1.5"/>
+        <text x="542" y="44" fill="#6ee7b7" font-size="13" font-weight="700">3. GPU 寄存器融合解码 (bitloom-kernels)</text>
+        <text x="542" y="62" fill="#93a4bd" font-size="11">SM86 cp.async · 零 HBM 中间回写 · torch.library</text>
+
+        <rect x="542" y="80" width="148" height="162" rx="9" fill="#0d1e1c" stroke="#34d399" stroke-opacity=".5"/>
+        <text x="552" y="100" fill="#a7f3d0" font-size="11.5" font-weight="700">寄存器前端解包</text>
+        <text x="552" y="122" fill="#cbd5e1" font-size="10.5">• 128B 合并加载主平面</text>
+        <text x="552" y="140" fill="#cbd5e1" font-size="10.5">• __popc + __shfl_up</text>
+        <text x="552" y="156" fill="#cbd5e1" font-size="10.5">  无分支逃逸索引</text>
+        <text x="552" y="176" fill="#cbd5e1" font-size="10.5">• E2M1 LUT + 指数加</text>
+        <text x="552" y="196" fill="#cbd5e1" font-size="10.5">• 2-bit 位图直查指数</text>
+        <text x="552" y="222" fill="#6ee7b7" font-size="11" font-weight="700">→ 统一寄存器 BF16</text>
+
+        <rect x="708" y="80" width="142" height="162" rx="9" fill="#171e31" stroke="#38bdf8"/>
+        <text x="718" y="100" fill="#7dd3fc" font-size="11.5" font-weight="700">统一 WxA16 主循环</text>
+        <text x="718" y="124" fill="#e6edf7" font-size="11" font-weight="700">Decode (M ≤ 8)</text>
+        <text x="718" y="140" fill="#93a4bd" font-size="10.5">Warp 融合 GEMV</text>
+        <text x="718" y="154" fill="#93a4bd" font-size="10.5">吃满 760 GB/s 带宽</text>
+        <text x="718" y="180" fill="#e6edf7" font-size="11" font-weight="700">Prefill (M ≥ 16)</text>
+        <text x="718" y="196" fill="#93a4bd" font-size="10.5">cp.async + Tensor Core</text>
+        <text x="718" y="210" fill="#bae6fd" font-size="10" font-family="monospace">mma.sync.m16n8k16</text>
+        <text x="718" y="228" fill="#6ee7b7" font-size="10.5">FP32 累加 → BF16 输出</text>
+
+        <line x1="690" y1="160" x2="704" y2="160" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-g)"/>
+
+        <rect x="542" y="254" width="308" height="52" rx="8" fill="rgba(251,113,133,.08)" stroke="#fb7185" stroke-dasharray="4,3"/>
+        <text x="554" y="274" fill="#fda4af" font-size="11" font-weight="700">✕ 红线禁止：DFloat11 两段式解耦路径</text>
+        <text x="554" y="294" fill="#cbd5e1" font-size="10.5">压缩块 → 解压写回 HBM 临时缓冲 → 再调 cuBLAS（B=1 反而慢 ~2×）</text>
+
+        <!-- Arrows 2 -> 3 -->
+        <line x1="493" y1="160" x2="524" y2="160" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+
+        <!-- Stage 4: vLLM Plugin -->
+        <rect x="896" y="18" width="170" height="304" rx="12" fill="#121826" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="908" y="44" fill="#c4b5fd" font-size="13" font-weight="700">4. vLLM 零侵入插件</text>
+        <text x="908" y="62" fill="#93a4bd" font-size="11">Out-of-Tree · 零 Fork</text>
+
+        <rect x="908" y="84" width="146" height="46" rx="8" fill="#182133" stroke="#a78bfa" stroke-opacity=".5"/>
+        <text x="918" y="104" fill="#e6edf7" font-size="11" font-family="monospace">--quantization</text>
+        <text x="918" y="120" fill="#c4b5fd" font-size="11" font-family="monospace">  bitloom</text>
+
+        <rect x="908" y="144" width="146" height="50" rx="8" fill="#182133" stroke="#38bdf8" stroke-opacity=".5"/>
+        <text x="918" y="164" fill="#e6edf7" font-size="11.5" font-weight="700">Dense / FusedMoE</text>
+        <text x="918" y="182" fill="#93a4bd" font-size="10.5">超级专家稀疏分支剥离</text>
+
+        <rect x="908" y="208" width="146" height="46" rx="8" fill="#182133" stroke="#34d399" stroke-opacity=".5"/>
+        <text x="918" y="228" fill="#e6edf7" font-size="11.5" font-weight="700">compat/ 防腐层</text>
+        <text x="918" y="244" fill="#93a4bd" font-size="10.5">隔离 vLLM 私有 API</text>
+
+        <rect x="908" y="266" width="146" height="38" rx="8" fill="#182133" stroke="#fbbf24" stroke-opacity=".5"/>
+        <text x="918" y="289" fill="#fde68a" font-size="11">CUDA Graph 完整捕获</text>
+
+        <line x1="863" y1="160" x2="892" y2="160" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+      </svg>
+    </div>
+
+    <!-- Primitive 1: escape_int6/7 -->
+    <h2 id="escape-int6"><span class="sec-num">03</span> 主力原语 <code>escape_int6</code>（推荐逻辑 INT7）位级规范</h2>
+    <p>
+      核心思想：大模型权重经 SINQ 双轴均衡后仍呈高度重尾分布——约 <strong>82%–88%</strong> 的权重落在极窄中心区间 <code>[-7, +7]</code>，仅 <strong>12%–18%</strong> 落在尾部 <code>[-63, -8] ∪ [8, 63]</code>。
+      因此把 4-bit 补码里的 <code>-8</code>（无符号 nibble <code>0x8</code>）征用为<strong>逃逸哨兵</strong>，尾部大值紧凑存进每块独立的逃逸缓冲区，彻底摆脱 5-bit 跨字解包与变长霍夫曼发散。
+    </p>
+
+    <div class="bit-diagram">
+      <div class="bit-caption">
+        <span><strong>物理布局 A：单行单块 <code>K_BLOCK = 256</code> 个权重 = 128 字节（精确 1 条 L1/L2 Cache Line）</strong></span>
+        <span>32 Warp Lanes × 1 <code>uint32</code> = 8 nibbles / lane</span>
+      </div>
+      <div class="bit-row">
+        <div class="bit-cell c-norm">q0 = +2<small>nibble 0x2</small></div>
+        <div class="bit-cell c-norm">q1 = -1<small>nibble 0xF</small></div>
+        <div class="bit-cell c-esc">q2 = +19<small>哨兵 0x8 → esc[0]</small></div>
+        <div class="bit-cell c-norm">q3 = 0<small>nibble 0x0</small></div>
+        <div class="bit-cell c-norm">q4 = -5<small>nibble 0xB</small></div>
+        <div class="bit-cell c-esc">q5 = -27<small>哨兵 0x8 → esc[1]</small></div>
+        <div class="bit-cell c-norm">q6 = +3<small>nibble 0x3</small></div>
+        <div class="bit-cell c-norm">q7 = -2<small>nibble 0xE</small></div>
+      </div>
+      <div class="bit-row" style="margin-top:10px;">
+        <div class="bit-cell c-meta" style="flex:1.8;">block_escape_offsets[N*kb + 1]<small>uint32 块起点 + 末位总长哨兵 (0.125 bpw)</small></div>
+        <div class="bit-cell c-esc" style="flex:1;">esc[0] = +19<small>int8 (支持 -63..+63)</small></div>
+        <div class="bit-cell c-esc" style="flex:1;">esc[1] = -27<small>int8 (零截断 INT7)</small></div>
+        <div class="bit-cell c-esc" style="flex:1;">esc[2] = +41<small>后续 lane 顺序追加</small></div>
+        <div class="bit-cell c-exp" style="flex:1.5;">row_scale[row]<small>fp32: sinq_row * Δ (每行 1 个)</small></div>
+      </div>
+    </div>
+
+    <h3>Warp 级无分支逃逸索引算法（零线程发散 · 零 SMEM 原子操作）</h3>
+    <pre><code>// 1. 每个 lane 一次合并读取 1 个 uint32（8 个 4-bit 权重），整个 Warp 恰好读 main_plane[N, kb, 32] 的 1 条 128B Cache Line
+uint32_t word = main_plane_u32[(row * num_kb + kb) * 32 + lane_id];
+
+// 2. 纯位运算检测 8 个 nibble 中哪些等于 0x8（-8 哨兵），生成 8-bit 掩码（无任何 if 分支）
+//    nibble == 0x8  &lt;=&gt;  (word ^ 0x88888888) 的该 nibble 全 0
+uint32_t x = word ^ 0x88888888u;
+uint32_t is_zero = (~x) &amp; (x - 0x11111111u) &amp; 0x88888888u; // 命中哨兵的 nibble 最高位为 1
+int lane_esc_cnt = __popc(is_zero);                         // 本 lane 逃逸个数 (0..8)
+
+// 3. 5 步 Warp 级 __shfl_up_sync 独占前缀和，O(1) 算出本 lane 在块逃逸区的专属起点
+int prefix = lane_esc_cnt;
+#pragma unroll
+for (int offset = 1; offset &lt; 32; offset &lt;&lt;= 1) {
+    int up = __shfl_up_sync(0xffffffffu, prefix, offset);
+    if (lane_id &gt;= offset) prefix += up;
+}
+int blk_idx = row * num_kb + kb;
+// block_escape_offsets 长度为 [N * num_kb + 1]，末位哨兵支持 [off[blk_idx], off[blk_idx + 1]) 零解包切片与 cp.async 并行逃逸预取
+int esc_ptr = block_escape_offsets[blk_idx] + (prefix - lane_esc_cnt);
+
+// 4. 展开 8 个权重：命中哨兵则从逃逸流取完整 int8，否则符号扩展 4-bit 补码 → 直接与 BF16 激活 FMA 到 FP32
+#pragma unroll
+for (int j = 0; j &lt; 8; ++j) {
+    int nib = (word &gt;&gt; (j * 4)) &amp; 0xF;
+    int q = (nib == 0x8) ? (int)escape_values[esc_ptr++] : ((nib &lt;&lt; 28) &gt;&gt; 28);
+    acc += (float)q * __bfloat162float(x_vec[j]);
+}</code></pre>
+
+    <div class="callout ok">
+      <strong>Format v2 (<code>"0.2"</code>) 核心升级：<code>escape_int7_v2</code> 动态位宽 + 64 块页融合 <code>u14+2b</code> + 非线性 RD（Dense &amp; 3D MoE 100% 0B Spill）</strong>：
+      相比 v1 固定 6-bit 逃逸流与 <code>uint32</code> 每块偏移，Format v2 引入三项协同突破：
+      <ol style="margin:8px 0 6px 18px; color:#cbd5e1; font-size:13.5px;">
+        <li><strong>块级 4 / 5 / 6-bit 动态位宽</strong>：按每 256 权重块的最大逃逸幅值自动选 <code>mode ∈ {0: 4b [8..15], 1: 5b [8..30], 2: 6b [8..120]}</code>（LSB-sign 码 <code>c=(j&lt;&lt;1)|neg</code> 统一映射到 <code>FP8-E4M3</code> 对齐 64 项 LUT <code>±120</code>），块内字节对齐 + 4B 零保护字 <code>pad4(L)</code>；</li>
+        <li><strong>64 块/页融合 <code>u14 + 2b mode</code> 分层偏移</strong>：每 64 块共享 1 个 <code>uint32</code> 页基址，块槽 <code>local_u16[b] = (mode &lt;&lt; 14) | local_byte_offset</code>（最大 <code>63×192 = 12,096 &lt; 16,384</code> 永不溢出），彻底删除独立 <code>.block_tail_modes</code>，元数据降至 <code>0.06445 bpw</code>；</li>
+        <li><strong>非线性块字节 RD Water-filling（<code>gamma=1.5</code>）+ 重排 256B <code>LSB-sign s_lut64</code></strong>：离线优化器直面真实 4/5/6-bit 字节跳变成本，将 4-bit 块占比推升至 ~35%；CUDA 热核单循环无分支 <code>w = mode + 4</code>，Dense（<code>14K×4K</code> <code>1.94×</code> vs cuBLAS）与 3D MoE（56 核入口）在 <code>SM86/SM89/SM120</code> 上全量 <strong>0B Spill</strong>，在 <code>Qwen3.5-4B</code> 248L 仅 <strong>4.95 bpw</strong> 即达 <strong>26.06 dB / KL 0.0159</strong>。</li>
+      </ol>
+    </div>
+
+    <div class="bit-diagram">
+      <div class="bit-caption">
+        <span><strong>Format v2 (<code>escape_int7_v2</code>) 物理布局：64 块页融合 <code>u14+2b</code> + 4/5/6-bit 动态逃逸流</strong></span>
+        <span>meta 0.0645 bpw · 较 v1 省 -0.25..-0.29 bpw 且 SQNR / 吞吐双升</span>
+      </div>
+      <div class="bit-row">
+        <div class="bit-cell c-meta" style="flex:1.4;">offset_page_bases[(B/64)+1]<small>uint32 页基址 (每 64 块 1 个)</small></div>
+        <div class="bit-cell c-exp" style="flex:1.9;">offset_local_u16[B+1]<small>[15:14]=mode (0:4b / 1:5b / 2:6b) · [13:0]=页内字节偏移</small></div>
+        <div class="bit-cell c-esc" style="flex:1.7;">escape_values[pad4(L)]<small>块内字节对齐 LSB-first 动态 w-bit + 4B 零保护字</small></div>
+        <div class="bit-cell c-norm" style="flex:1.2;">s_lut64 (256B SMEM)<small>重排 LSB-sign · 5 PTX 0 bank conflict</small></div>
+      </div>
+    </div>
+
+    <!-- Primitive 2: qat_mxfp4 -->
+    <h2 id="qat-mxfp4"><span class="sec-num">04</span> QAT 无损转译原语 <code>qat_mxfp4</code> / <code>qat_mxfp4_v2</code>（E2M1 + Top-7 UE8M0）</h2>
+    <p>
+      针对 DeepSeek-V4.1-Flash-1017 等原生以 QAT FP4（E2M1 + 每 32 元素一个 UE8M0 纯 2 的幂次指数）训练发布的模型，严禁“先反量化再 PTQ 重定量”。
+      在单路径 <code>WxA16</code> 下，E2M1 + UE8M0 拥有<strong>零浮点乘法直出 BF16</strong> 解码路径；Format v2（<code>qat_mxfp4_v2</code>）保持 4-bit E2M1 逐字节不动（Gate 1 实测 $H_{16}\approx 3.94$ bpw，严禁二压），仅对高度集中的 UE8M0 尺度做 <strong>Top-7 字典 + 3-bit 索引</strong> 0-ULP 压缩：
+    </p>
+    <div class="bit-diagram">
+      <div class="bit-caption">
+        <span><strong><code>qat_mxfp4_v2</code>：4-bit E2M1（不动）+ Top-7 UE8M0 3-bit 字典 → 双寄存器 <code>PRMT</code> 零乘法直出 BF16</strong></span>
+        <span>4.25 → 4.0938 bpw（0-ULP · 比原生 4.25 bpw NVFP4 更小）</span>
+      </div>
+      <div class="bit-row">
+        <div class="bit-cell c-norm" style="flex:1.2;">.qweight (4-bit E2M1)<small>1S+2E+1M · 逐字节与 v1 一致</small></div>
+        <div class="bit-cell c-meta" style="flex:1.5;">.ue8m0_scale_dict[7] + 3-bit 索引<small>0..6→Top-7 字典 · 7→Raw8 逃逸</small></div>
+        <div class="bit-cell c-exp" style="flex:1.4;">双寄存器多字节 PRMT<small>单周期还原 UE8M0 指数</small></div>
+        <div class="bit-cell c-man" style="flex:1.4;">BF16 指数域整数加法<small>bf16_bits + ((e - 127) &lt;&lt; 7)</small></div>
+        <div class="bit-cell c-norm" style="flex:1.2;">直喂 mma.sync<small>SM86 3.82× vs cuBLAS · 0B Spill</small></div>
+      </div>
+    </div>
+    <p>
+      <strong>实测验证</strong>：全三代 <code>sm_86/sm_89/sm_120</code> <strong>156/156 核 0B Spill</strong>，16×256 全码字严格 0-ULP；SM86 上 <code>qat_mxfp4_v2</code> 在 <code>M=8</code> 比 v1 反快 <strong>+9.3%</strong>（<code>394.9 GB/s</code>），<code>8K×8K</code> 达 cuBLAS 的 <strong>3.82×（697 GB/s）</strong>。应用于 <code>DeepSeek-V4.1-Flash-1017</code>（48 分片 <code>475.26 GiB</code>）时，现行 v2 组合（<code>qat_mxfp4_v2 + bitmap_fp8 + bitmap_bf16</code>）可 0-ULP 压至 <strong>~424–440 GiB</strong>，叠加 L2 码字熵可达 <strong>~395 GiB</strong>。
+    </p>
+
+    <!-- Primitive 3: bitmap_bf16_fp8 -->
+    <h2 id="bitmap-fp"><span class="sec-num">05</span> 无损保留层原语 <code>bitmap_bf16_fp8</code>（TCA-TBE 定长位图）</h2>
+    <p>
+      <code>lm_head</code>、Embedding、MoE Router、Engram 与极少数 MoE Super Experts 绝不能有损量化。借鉴 ZipServ（ASPLOS '26）对 DFloat11 的演进，BitLoom 放弃与 SIMT 冲突的变长霍夫曼编码，改用<strong>定长 2-bit 指数位图 + 逃逸指数池</strong>实现比特级无损压缩与常数时间寄存器融合解码：
+    </p>
+    <div class="bit-diagram">
+      <div class="bit-caption">
+        <span><strong>BF16（16-bit）拆解与定长 2-bit 位图无损压缩（实测 Qwen3.5-4B 4.33B 参数：Top-4 覆盖 84.0%，embed/head 85.4%）</strong></span>
+        <span>16.0 bpw → ~10.6–11.0 bpw（零精度损失，省 ~32% 显存/带宽）</span>
+      </div>
+      <div class="bit-row">
+        <div class="bit-cell c-exp" style="flex:1;">Bit 15: Sign (1b)<small>原样保留</small></div>
+        <div class="bit-cell c-esc" style="flex:2.2;">Bits 14..7: Exponent (8b)<small>真实熵仅 2.59b（浪费 5.4b！）</small></div>
+        <div class="bit-cell c-man" style="flex:2;">Bits 6..0: Mantissa (7b)<small>原样保留</small></div>
+      </div>
+      <div class="bit-row" style="margin-top:8px;">
+        <div class="bit-cell c-man" style="flex:2;">sign_mantissa[N, K]<small>1 Byte / 权重 (1S + 7M 精确对齐！)</small></div>
+        <div class="bit-cell c-meta" style="flex:1.8;">exp_bitmap[N, K/4]<small>2-bit / 权重：00/01/10→Top-3 调色板，11→逃逸</small></div>
+        <div class="bit-cell c-exp" style="flex:1.1;">exp_palette[N, 3]<small>每行 Top-3 高频指数</small></div>
+        <div class="bit-cell c-esc" style="flex:1.2;">exp_escapes[E]<small>仅 ~20% 尾部存完整 uint8</small></div>
+      </div>
+    </div>
+    <p>
+      <strong>为什么 1S + 7M = 8 bit 是天作之合？</strong>
+      剥离 8-bit 指数后，剩下的符号位（1 bit）+ 尾数（7 bit）恰好凑成<strong>整整 1 字节</strong>，100% 字节对齐零移位！解码时 2-bit 位图命中 <code>00/01/10</code> 直接查寄存器 3 字节调色板，命中 <code>11</code> 经 Warp 前缀和取逃逸指数，0-ULP 组装回 BF16 直喂 Tensor Core（Format v2 <code>bitmap_bf16_v2</code> 引入 <code>256 块+u16</code> 分层偏移与 3-bit L2 字典 + <code>L3&lt;=1</code> 免 rank 快路径，进一步压至 <code>10.6–11.0 bpw</code>；延迟敏感的 SM86 热 GEMM 则自动选用高吞吐 v1 核）。
+      对 FP8 E4M3 保留层与 Video DiT（<code>bitmap_fp8</code>），1S + 3M 恰好 4 bit，经 2-CTA 45 KiB SMEM 紧凑核在 MiniMax-H3 上实测达 <strong>44.0 TFLOPS（<code>ZERO_ESC 50.1 TFLOPS</code>）、<code>73.3 ms/blk</code>、常驻显存 <code>40.1 → 0.72 GB (-98.2%)</code>、全三代 <code>49/49</code> 核 0B Spill</strong>。
+    </p>
+
+    <!-- Primitive 4 & Reverse MoE -->
+    <h2 id="plain-int"><span class="sec-num">06</span> <code>plain_int</code> 基线与反向 MoE 超级专家（Reverse MoE）</h2>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span><code>plain_int</code> 定长基线 / 外部透传</span><span class="badge b-blue">4+2 双位平面</span></div>
+        <p style="font-size:13.5px;">
+          当需要绝对定长对比基线，或由 <code>dispatcher.py</code> 透传外部开源 Humming / Marlin 内核时使用。INT6 / FP6 E2M3 采用规整的 <strong>4-bit + 2-bit 双位平面</strong>（16 个权重 = 2 个 <code>uint32</code> 存 4-bit + 1 个 <code>uint32</code> 存 2-bit，合计精确 3 个 <code>uint32</code>，零跨字碎片）。
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>反向 MoE 超级专家策略（ADR 0003）</span><span class="badge b-purple">低并发 Decode 利器</span></div>
+        <p style="font-size:13.5px;">
+          传统策略保留共享专家为 BF16，导致每个 Token 100% 必读 BF16 共享权重（单 Token 访存暴涨 +33%）。
+          BitLoom 反其道而行之：<strong>共享专家走高保真 <code>escape_int7</code>（~5.2 bpw），只把极少数高离群敏感度 <code>w_i</code> 的路由 Super Experts（每层 <code>m ≤ 4</code>，绝不按高频 <code>f_i</code> 选）以 <code>bitmap_bf16</code> 剥离成微型稀疏分支</strong>，主干 FusedMoE 保持 100% 同构零改动！
+        </p>
+      </div>
+    </div>
+
+    <h2 id="sinq-vs-hadamard"><span class="sec-num">07</span> 核心数学红线：为何熵压缩路线用 SINQ 且严禁 Hadamard？</h2>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title" style="color:var(--green);">✓ SINQ 双轴方差均衡（纯对角缩放）</div>
+        <p style="font-size:13.5px;">
+          通过 Sinkhorn-Knopp 迭代求得 <code>W = diag(r) · W̃ · diag(c)</code>，拉平权重矩阵的行方差与列方差：
+        </p>
+        <ul style="font-size:13.5px; color:#cbd5e1; padding-left:18px; margin:6px 0;">
+          <li><strong>伪激活感知</strong>：权重列标准差与训练期输入激活幅值高度相关，均衡列方差即可免校准保护高激活输入通道（Gate 1 实测砍掉 <strong>35%–60% ΔPPL</strong> 与 <strong>25%–33% KL</strong>）。</li>
+          <li><strong>零推理开销</strong>：共享同一前置 RMSNorm 的投影（如 Q/K/V、gate/up）联合求公共 <code>col_scales</code>，直接乘进前置 RMSNorm 权重，推理端零额外算子。</li>
+          <li><strong>保留低熵重尾</strong>：纯对角缩放不混合通道，逐元素重尾分布完好无损。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title" style="color:var(--rose);">✕ 跨通道 Hadamard 旋转（高斯最大熵陷阱）</div>
+        <p style="font-size:13.5px;">
+          由信息论<strong>高斯最大熵定理</strong>：在给定方差下，高斯分布是微分熵最大的连续分布（<code>h_G ≈ 2.047 bit</code> vs 重尾权重 <code>h ≈ 1.75–1.95 bit</code>）。
+        </p>
+        <ul style="font-size:13.5px; color:#cbd5e1; padding-left:18px; margin:6px 0;">
+          <li>Hadamard 正交旋转把权重强行白化成最高熵高斯分布，反而<strong>吃掉 0.2–0.4 bpw</strong> 的逃逸压缩空间。</li>
+          <li>平添在线快速沃尔什-哈达玛变换（FWHT）延迟。</li>
+          <li>单路径 <code>WxA16</code> 激活本就是 BF16，根本不需要为 INT8 激活离群值做在线旋转。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="gate1-data"><span class="sec-num">08</span> BitLoom v2 旗舰实测权重与跨代性能证据</h2>
+    <p>
+      以下全部为真实 BF16 / QAT 落盘权重在 <code>SM86 (20 GiB)</code> 与 <code>SM120 (32 GiB)</code> 上的实测数据：涵盖 BitLoom Gold v2 旗舰权重矩阵、<code>Gemma 4 26B-A4B + MTP=2</code> 128K 上下文端到端对照以及 <code>Qwen3.5-4B / 0.8B</code> 精度消融：
+    </p>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('tv2flag', this)">BitLoom v2 旗舰权重实测</button>
+      <button class="tab-btn" onclick="switchTab('tgemma4', this)">Gemma 4 26B-A4B + MTP=2</button>
+      <button class="tab-btn" onclick="switchTab('t4b', this)">Qwen3.5-4B (248L 消融)</button>
+      <button class="tab-btn" onclick="switchTab('t08b', this)">Qwen3.5-0.8B</button>
+      <button class="tab-btn" onclick="switchTab('tbf16', this)">BF16 指数无损体检</button>
+    </div>
+
+    <div id="tv2flag" class="tab-panel active">
+      <table>
+        <thead>
+          <tr>
+            <th>旗舰模型</th>
+            <th class="num">BF16 / 原厂体积</th>
+            <th class="num">BitLoom Gold v2 实测</th>
+            <th class="num">有效位宽</th>
+            <th class="num">保真度 / 精度</th>
+            <th>核心收益</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td><strong><code>Gemma 4 26B-A4B-it</code></strong>（多模态 MoE）</td>
+            <td class="num">50.44 GB</td>
+            <td class="num" style="color:var(--green);"><strong>18.84 GB (17.54 GiB)</strong></td>
+            <td class="num"><strong>5.60 bpw</strong></td>
+            <td class="num"><strong>26.32 dB</strong> Dense SQNR</td>
+            <td><strong>2.86×</strong> 压缩 · 0-ULP 262K 词表 + BF16 Vision</td>
+          </tr>
+          <tr class="hl">
+            <td><strong><code>Hy-MT3-30B-A3B</code></strong>（30B 稀疏 MoE）</td>
+            <td class="num">60.10 GB</td>
+            <td class="num" style="color:var(--green);"><strong>20.36 GB (18.96 GiB)</strong></td>
+            <td class="num"><strong>5.41 bpw</strong></td>
+            <td class="num"><strong>26.18 dB</strong> Dense SQNR</td>
+            <td><strong>2.96×</strong> 压缩 · 30B 模型直装<strong>单张 24 GB GPU</strong></td>
+          </tr>
+          <tr class="hl">
+            <td><strong><code>Qwen3.5-4B</code></strong>（Dense 248L）</td>
+            <td class="num">8.65 GB</td>
+            <td class="num" style="color:var(--green);"><strong>4.04 GB (3.76 GiB)</strong></td>
+            <td class="num"><strong>4.95 bpw</strong> 主干</td>
+            <td class="num"><strong>26.06 dB</strong> · KL <strong>0.0159</strong></td>
+            <td><strong>2.57×</strong> 压缩 · KL 比 NVFP4 低 <strong>3.27×–3.58×</strong></td>
+          </tr>
+          <tr>
+            <td><code>Gemma 4 Assistant</code>（MTP=2 草稿）</td>
+            <td class="num">0.84 GB</td>
+            <td class="num"><strong>0.64 GB (0.59 GiB)</strong></td>
+            <td class="num">12.16 bpw</td>
+            <td class="num" style="color:var(--green);"><strong>100% 0-ULP</strong></td>
+            <td>1.32× 压缩 · 零投机接受率损失</td>
+          </tr>
+          <tr>
+            <td><code>Qwen4-35B-DFlash2</code>（扩散草稿）</td>
+            <td class="num">0.79 GB</td>
+            <td class="num"><strong>0.66 GB (0.62 GiB)</strong></td>
+            <td class="num">12.17 bpw</td>
+            <td class="num" style="color:var(--green);"><strong>100% 0-ULP</strong></td>
+            <td>1.31× 压缩 · 0-ULP 线性层 + 原生 BF16 码本</td>
+          </tr>
+          <tr>
+            <td><code>DeepSeek-V4.1-Flash-1017</code>（48 分片）</td>
+            <td class="num">475.26 GiB</td>
+            <td class="num"><strong>~424–440 GiB</strong> (L2 <strong>~395 GiB</strong>)</td>
+            <td class="num">4.09 bpw MoE</td>
+            <td class="num" style="color:var(--green);"><strong>全链路 0-ULP</strong></td>
+            <td><code>qat_mxfp4_v2 + bitmap_fp8 + bitmap_bf16</code> 零额外损失</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="tgemma4" class="tab-panel">
+      <table>
+        <thead>
+          <tr>
+            <th>模型与部署方案（2× SM86 20 GiB / 1× SM120 32 GiB, <code>131072</code> 上下文）</th>
+            <th class="num">262k PPL (ΔPPL)</th>
+            <th class="num">KL Mean / P95</th>
+            <th class="num">Top-1 / 中文 PPL</th>
+            <th class="num">物理 KV 池 (Auto-KV)</th>
+            <th class="num">VQA MTP=2 α</th>
+            <th class="num">B=1 / B=8 吞吐</th>
+            <th class="num">29 项全量回归</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>BF16 原始教师</code>（50.44 GB，逐层流式基准）</td>
+            <td class="num">21.2198 (+0.0000)</td>
+            <td class="num">0.0000 / 0.0000</td>
+            <td class="num">100.00% / 458.04</td>
+            <td class="num">32 GiB 单卡 OOM</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">教师基准</td>
+          </tr>
+          <tr class="hl">
+            <td><strong><code>BitLoom Gold · 1× SM120 32 GiB (TP=1 + MTP=2)</code></strong></td>
+            <td class="num" style="color:var(--green);"><strong>21.2242 (+0.0044)</strong></td>
+            <td class="num" style="color:var(--green);"><strong>0.4537 / 2.4263</strong></td>
+            <td class="num" style="color:var(--green);"><strong>82.56% / 458.87</strong></td>
+            <td class="num"><strong>315,482 tok (2.00×)</strong></td>
+            <td class="num" style="color:var(--green);"><strong>97.96%</strong></td>
+            <td class="num"><strong>303.7</strong> / <strong>1,104 tok/s</strong></td>
+            <td class="num" style="color:var(--green);"><strong>29/29 (100%)</strong></td>
+          </tr>
+          <tr class="hl">
+            <td><strong><code>BitLoom Gold · 2× SM86 20 GiB (EP=2 / TP=2 + MTP=2)</code></strong></td>
+            <td class="num" style="color:var(--green);"><strong>21.2242 (+0.0044)</strong></td>
+            <td class="num" style="color:var(--green);"><strong>0.4537 / 2.4263</strong></td>
+            <td class="num" style="color:var(--green);"><strong>82.56% / 458.87</strong></td>
+            <td class="num"><strong>439,296 tok (+15%)</strong></td>
+            <td class="num" style="color:var(--green);"><strong>97.96%</strong></td>
+            <td class="num"><strong>226.0</strong> / <strong>654.2 tok/s</strong></td>
+            <td class="num" style="color:var(--green);"><strong>29/29 (100%)</strong></td>
+          </tr>
+          <tr>
+            <td><code>RedHatAI NVFP4 (SM86 Marlin W4A16 + MTP=2)</code></td>
+            <td class="num" style="color:var(--rose);">25.0273 (+3.8075)</td>
+            <td class="num" style="color:var(--rose);">0.7315 / 3.6749</td>
+            <td class="num" style="color:var(--rose);">78.03% / 1154.76</td>
+            <td class="num">381,936 tok</td>
+            <td class="num">94.25%</td>
+            <td class="num">292.2 / 864.0 tok/s</td>
+            <td class="num" style="color:var(--amber);">28/29 (code_lru 败)</td>
+          </tr>
+          <tr>
+            <td><code>RedHatAI NVFP4 (SM120 W4A4 + MTP=2)</code></td>
+            <td class="num" style="color:var(--rose);">27.8663 (+6.6465)</td>
+            <td class="num" style="color:var(--rose);">0.9134 / 4.3397</td>
+            <td class="num" style="color:var(--rose);">74.47% / 689.92</td>
+            <td class="num">~210k–240k</td>
+            <td class="num">86.19%</td>
+            <td class="num">328.2 / 1,510 tok/s</td>
+            <td class="num">29/29 (离线 ΔPPL +6.65)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="t4b" class="tab-panel">
+      <table>
+        <thead>
+          <tr>
+            <th>方案</th>
+            <th class="num">PPL</th>
+            <th class="num">ΔPPL</th>
+            <th class="num">KL Mean</th>
+            <th class="num">KL P95</th>
+            <th class="num">Top-1 一致</th>
+            <th class="num">BPW (esc8)</th>
+            <th class="num">BPW (esc6)</th>
+            <th class="num">逃逸率</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>bf16</code>（教师基准）</td><td class="num">4.3700</td><td class="num">+0.0000</td><td class="num">0.000000</td><td class="num">0.000000</td><td class="num">100.00%</td><td class="num">16.000</td><td class="num">16.000</td><td class="num">0.00%</td></tr>
+          <tr><td><code>nvfp4_e2m1_g16</code></td><td class="num">4.5433</td><td class="num" style="color:var(--rose);">+0.1732</td><td class="num" style="color:var(--rose);">0.052156</td><td class="num">0.174721</td><td class="num">92.35%</td><td class="num">4.500</td><td class="num">4.500</td><td class="num">0.00%</td></tr>
+          <tr><td><code>rtn_int6</code>（满 6-bit）</td><td class="num">4.4512</td><td class="num">+0.0812</td><td class="num">0.017659</td><td class="num">0.051030</td><td class="num">96.43%</td><td class="num">6.005</td><td class="num">6.005</td><td class="num">0.00%</td></tr>
+          <tr><td><code>escape_int7_t0.10_sinq</code></td><td class="num">4.3985</td><td class="num">+0.0284</td><td class="num">0.023289</td><td class="num">0.077245</td><td class="num">95.35%</td><td class="num">4.812</td><td class="num">4.612</td><td class="num">9.98%</td></tr>
+          <tr><td><code>escape_int7_t0.15_sinq</code></td><td class="num">4.4206</td><td class="num">+0.0505</td><td class="num">0.019752</td><td class="num">0.064917</td><td class="num">95.33%</td><td class="num">5.210</td><td class="num">4.910</td><td class="num">14.96%</td></tr>
+          <tr class="hl"><td><strong><code>escape_int7_v2 (4.95 bpw, gamma=1.5)</code></strong>（Format v2 主力）</td><td class="num">—</td><td class="num">26.06 dB</td><td class="num" style="color:var(--green);"><strong>0.0159</strong></td><td class="num">KL -10.1%</td><td class="num"><strong>95.96%</strong></td><td class="num">—</td><td class="num"><strong>4.952</strong></td><td class="num">动态 4/5/6b</td></tr>
+          <tr class="hl"><td><code>escape_int7_t0.18_sinq</code>（v1 基线）</td><td class="num">4.4206</td><td class="num">+0.0506</td><td class="num">0.016907</td><td class="num">0.051607</td><td class="num">96.00%</td><td class="num">5.448</td><td class="num">5.089</td><td class="num">17.94%</td></tr>
+          <tr class="hl"><td><code>escape_int7_t0.22_sinq</code>（准无损档）</td><td class="num">4.3685</td><td class="num">-0.0016</td><td class="num">0.014535</td><td class="num">0.043589</td><td class="num">96.12%</td><td class="num">5.764</td><td class="num">5.326</td><td class="num">21.89%</td></tr>
+          <tr><td><code>escape_int7_t0.15_nosinq</code>（消融对比）</td><td class="num">4.5058</td><td class="num" style="color:var(--amber);">+0.1357</td><td class="num" style="color:var(--amber);">0.026470</td><td class="num">0.089609</td><td class="num">94.73%</td><td class="num">5.205</td><td class="num">4.907</td><td class="num">14.90%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="t08b" class="tab-panel">
+      <table>
+        <thead>
+          <tr>
+            <th>方案</th>
+            <th class="num">PPL</th>
+            <th class="num">ΔPPL</th>
+            <th class="num">KL Mean</th>
+            <th class="num">KL P95</th>
+            <th class="num">Top-1 一致</th>
+            <th class="num">BPW (esc8)</th>
+            <th class="num">BPW (esc6)</th>
+            <th class="num">逃逸率</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>bf16</code>（教师基准）</td><td class="num">5.9665</td><td class="num">+0.0000</td><td class="num">0.000000</td><td class="num">0.000000</td><td class="num">100.00%</td><td class="num">16.000</td><td class="num">16.000</td><td class="num">0.00%</td></tr>
+          <tr><td><code>nvfp4_e2m1_g16</code></td><td class="num">6.4689</td><td class="num" style="color:var(--rose);">+0.5024</td><td class="num" style="color:var(--rose);">0.083661</td><td class="num">0.301072</td><td class="num">88.30%</td><td class="num">4.500</td><td class="num">4.500</td><td class="num">0.00%</td></tr>
+          <tr><td><code>rtn_int6</code>（满 6-bit）</td><td class="num">6.1400</td><td class="num">+0.1734</td><td class="num">0.022044</td><td class="num">0.076068</td><td class="num">94.15%</td><td class="num">6.013</td><td class="num">6.013</td><td class="num">0.00%</td></tr>
+          <tr><td><code>escape_int7_t0.15_sinq</code></td><td class="num">6.1020</td><td class="num">+0.1355</td><td class="num">0.026171</td><td class="num">0.090881</td><td class="num">93.32%</td><td class="num">5.222</td><td class="num">4.922</td><td class="num">15.02%</td></tr>
+          <tr class="hl"><td><code>escape_int7_t0.18_sinq</code>（主力推荐）</td><td class="num">6.1083</td><td class="num">+0.1417</td><td class="num">0.021475</td><td class="num">0.078692</td><td class="num">93.94%</td><td class="num">5.462</td><td class="num">5.102</td><td class="num">18.02%</td></tr>
+          <tr class="hl"><td><code>escape_int7_t0.22_sinq</code>（准无损档）</td><td class="num">6.0536</td><td class="num">+0.0871</td><td class="num">0.018251</td><td class="num">0.064117</td><td class="num">94.03%</td><td class="num">5.781</td><td class="num">5.341</td><td class="num">22.01%</td></tr>
+          <tr><td><code>escape_int7_t0.18_nosinq</code>（消融对比）</td><td class="num">6.2247</td><td class="num" style="color:var(--amber);">+0.2582</td><td class="num" style="color:var(--amber);">0.031877</td><td class="num">0.114632</td><td class="num">92.95%</td><td class="num">5.455</td><td class="num">5.096</td><td class="num">17.92%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="tbf16" class="tab-panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Qwen3.5-4B 层类型</th>
+            <th class="num">张量数</th>
+            <th class="num">参数量 (M)</th>
+            <th class="num">指数熵 H(exp)</th>
+            <th class="num">理论无损 bpw</th>
+            <th class="num">Top-4 指数覆盖率</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl"><td><code>embed_or_head</code>（不量化保留）</td><td class="num">1</td><td class="num">635.70</td><td class="num">2.582 bit</td><td class="num">10.58 bpw</td><td class="num">85.4%</td></tr>
+          <tr><td><code>mlp</code></td><td class="num">99</td><td class="num">2335.70</td><td class="num">2.586 bit</td><td class="num">10.59 bpw</td><td class="num">83.3%</td></tr>
+          <tr><td><code>linear_attention</code>（Gated DeltaNet）</td><td class="num">120</td><td class="num">1010.57</td><td class="num">2.601 bit</td><td class="num">10.60 bpw</td><td class="num">84.8%</td></tr>
+          <tr><td><code>full_attention</code></td><td class="num">36</td><td class="num">330.30</td><td class="num">2.635 bit</td><td class="num">10.63 bpw</td><td class="num">83.7%</td></tr>
+          <tr><td><code>other</code>（MTP 投影）</td><td class="num">1</td><td class="num">13.11</td><td class="num">2.593 bit</td><td class="num">10.59 bpw</td><td class="num">84.7%</td></tr>
+          <tr class="hl"><td><strong>Global (All)</strong></td><td class="num">257</td><td class="num">4325.38</td><td class="num">2.593 bit</td><td class="num">10.59 bpw</td><td class="num">84.0%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Interactive Calculators -->
+    <h2 id="calculators"><span class="sec-num">09</span> 交互式位宽 / 显存与 Reverse MoE B* 计算器</h2>
+
+    <div class="calc-box">
+      <div class="card-title" style="margin-bottom:14px;"><span>计算器 A：<code>escape_int7_v2</code> 实效位宽、双 20 GiB 显存池占用与理论 Decode 带宽倍率</span></div>
+      <div class="controls">
+        <div class="ctrl">
+          <label>模型总参数量 (B) <span class="val" id="v-params">35 B</span></label>
+          <input type="range" id="r-params" min="1" max="120" step="1" value="35" oninput="calcEsc()"/>
+        </div>
+        <div class="ctrl">
+          <label>逃逸率 p_esc <span class="val" id="v-esc">18%</span></label>
+          <input type="range" id="r-esc" min="8" max="26" step="1" value="18" oninput="calcEsc()"/>
+        </div>
+        <div class="ctrl">
+          <label>逃逸值编码位宽</label>
+          <select id="s-escbits" onchange="calcEsc()">
+            <option value="v2" selected>Format v2 动态 4/5/6-bit + 64 块页融合 u14+2b（主力默认）</option>
+            <option value="6">Format v1 固定 6-bit 紧凑逃逸（esc6）</option>
+            <option value="8">Format v1 int8 逃逸（esc8 基线）</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>保留层占比（lm_head / Router 等走 bitmap_bf16 ~12.16 bpw） <span class="val" id="v-keep">5%</span></label>
+          <input type="range" id="r-keep" min="0" max="20" step="1" value="5" oninput="calcEsc()"/>
+        </div>
+      </div>
+      <div class="grid-4">
+        <div class="metric-card">
+          <div class="metric-label">压缩层实效位宽</div>
+          <div class="metric-val" id="o-bpw" style="color:var(--accent);">4.95 bpw</div>
+          <div class="metric-sub" id="o-bpw-sub">含 64 块页融合 u14+2b + 行缩放</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">整模静态显存 (GiB)</div>
+          <div class="metric-val" id="o-vram" style="color:var(--green);">21.7 GiB</div>
+          <div class="metric-sub" id="o-vram-cmp">对比 BF16 65.2 GiB / FP8 32.6 GiB</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">双 20 GiB (40 GiB) KV 余量</div>
+          <div class="metric-val" id="o-kv" style="color:var(--amber);">18.3 GiB</div>
+          <div class="metric-sub" id="o-kv-fit">可整机双卡部署</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">相对 BF16 / FP8 带宽倍率</div>
+          <div class="metric-val" id="o-spd" style="color:var(--accent-2);">3.01× / 1.51×</div>
+          <div class="metric-sub">Decode 访存受限理论上限</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="calc-box">
+      <div class="card-title" style="margin-bottom:14px;"><span>计算器 B：Reverse MoE 超级专家并发反转点 <code>B*</code> 与单流激活带宽节省</span></div>
+      <div class="controls">
+        <div class="ctrl">
+          <label>路由专家总数 E <span class="val" id="m-e">256</span></label>
+          <input type="range" id="rm-e" min="16" max="512" step="16" value="256" oninput="calcMoe()"/>
+        </div>
+        <div class="ctrl">
+          <label>单 Token 激活专家数 Top-K <span class="val" id="m-k">8</span></label>
+          <input type="range" id="rm-k" min="1" max="16" step="1" value="8" oninput="calcMoe()"/>
+        </div>
+        <div class="ctrl">
+          <label>共享专家等效规模 S <span class="val" id="m-s">1.0×</span></label>
+          <input type="range" id="rm-s" min="1" max="4" step="0.5" value="1" oninput="calcMoe()"/>
+        </div>
+        <div class="ctrl">
+          <label>每层保留 Super Experts 数量 m <span class="val" id="m-m">4</span></label>
+          <input type="range" id="rm-m" min="1" max="16" step="1" value="4" oninput="calcMoe()"/>
+        </div>
+      </div>
+      <div class="grid-4">
+        <div class="metric-card">
+          <div class="metric-label">B=1 单流激活带宽节省</div>
+          <div class="metric-val" id="om-save" style="color:var(--green);">-10.5%</div>
+          <div class="metric-sub">相对“共享保留、路由全量化”</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">带宽优势反转并发 B*</div>
+          <div class="metric-val" id="om-bstar" style="color:var(--accent);">9.1</div>
+          <div class="metric-sub">并发 B &lt; B* 时反向策略更省带宽</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">静态显存增量（vs 策略 A）</div>
+          <div class="metric-val" id="om-vram" style="color:var(--amber);">+1.3%</div>
+          <div class="metric-sub">Super Experts 走 bitmap_bf16 (10.8b)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">推荐适用场景</div>
+          <div class="metric-val" id="om-rec" style="font-size:16px; color:#a7f3d0;">私有化 / 低并发优选</div>
+          <div class="metric-sub" id="om-rec-sub">B ≤ 9 全面占优</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Checkpoint Spec & Evolution -->
+    <h2 id="checkpoint"><span class="sec-num">10</span> Format v2 Checkpoint IR 示例与门控演进路线</h2>
+    <p>
+      使用 <code>bitloom pack-gold &lt;bf16-model&gt; --format-version 0.2</code> 落盘的目录附带标准 <code>bitloom_config.json</code> 与压缩后的 <code>safetensors</code> 分片，即可在 vLLM 中通过 <code>--quantization bitloom</code> 无缝加载（100% 向下兼容 <code>"0.1"</code>）：
+    </p>
+    <pre><code>{
+  "format_version": "0.2",
+  "quant_method": "bitloom",
+  "activation_dtype": "bf16",
+  "online_packing": false,
+  "default_layer_spec": {
+    "primitive": "escape_int6",
+    "logical_bits": 7,
+    "scale_granularity": "per_channel",
+    "k_group": 256,
+    "sinq_absorbed": true,
+    "use_hadamard": false,
+    "escape_value_bits": 6
+  },
+  "layer_overrides": {
+    "lm_head":             { "primitive": "bitmap_bf16_fp8", "logical_bits": 16, "k_group": 256, "sinq_absorbed": false, "use_hadamard": false },
+    "model.embed_tokens":  { "primitive": "bitmap_bf16_fp8", "logical_bits": 16, "k_group": 256, "sinq_absorbed": false, "use_hadamard": false },
+    "mtp.fc":              { "primitive": "escape_int6", "logical_bits": 7, "k_group": 256, "sinq_absorbed": false, "use_hadamard": false }
+  },
+  "super_expert_policy": {
+    "enabled": true,
+    "max_super_experts_per_layer": 4,
+    "quantize_shared_experts": true,
+    "super_expert_primitive": "bitmap_bf16_fp8",
+    "super_expert_indices": { "model.layers.12.mlp.experts": [17, 103, 211] }
+  }
+}</code></pre>
+
+    <table>
+      <thead>
+        <tr>
+          <th>阶段</th>
+          <th>状态</th>
+          <th>核心里程碑</th>
+          <th>硬核准出门槛</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="hl">
+          <td><strong>Gate 1</strong></td>
+          <td><span class="badge b-green">PASSED</span></td>
+          <td>统一 IR + 离线 SINQ/体检 + SM86 实测 Qwen3.5-0.8B / 4B KL &amp; PPL</td>
+          <td>~5.1–5.4 bpw KL 比 NVFP4 低 3.1×–3.9× 且反超满 6-bit RTN；BF16 Top-4 指数覆盖 84%+</td>
+        </tr>
+        <tr class="hl">
+          <td><strong>Gate 2</strong></td>
+          <td><span class="badge b-green">PASSED</span></td>
+          <td>SM86 <code>escape_int6/7 → BF16</code> 融合核 + 统一 1D <code>K_BLOCK=256</code> 物理布局与真跨层 SINQ 吸收</td>
+          <td>SM86 20 GiB B=1 实测 578.8–604.5 GB/s（76.2%–79.5% 峰值）；四包逐字节一致</td>
+        </tr>
+        <tr class="hl">
+          <td><strong>Gate 3</strong></td>
+          <td><span class="badge b-green">PASSED</span></td>
+          <td>真实 <code>vllm 0.34.0</code> V1 插件（离线 <code>weight_loader</code> + 2× SM86 <code>TP=2</code>）+ CUDA-Graph-Safe 3D Reverse MoE</td>
+          <td><code>Qwen3.5-4B</code> Decode <code>B=1</code>：<code>TP=1</code> <b>1.65×</b>（118.7 tok/s）、<code>TP=2</code> <b>1.50×</b>（174.7 tok/s）、显存降 35%、7/7 全过</td>
+        </tr>
+        <tr class="hl">
+          <td><strong>North Star &amp; Auto-KV</strong></td>
+          <td><span class="badge b-green">PASSED</span></td>
+          <td>BitLoom Gold 四原则 + 薄 Fork <code>vllm-bitloom</code>（ADR-0004）+ <code>Auto-KV=fill</code> + <code>A-FP8</code> 启动微探针</td>
+          <td><code>Gemma 4 26B-A4B + MTP=2</code> 128K 全平台 <b>29/29 PASS</b>；ΔPPL 比 NVFP4 低 <b>865×–1,511×</b>；SM120 VQA <b>346.9 tok/s</b> 反超 NVFP4；双 SM86 <code>EP=2</code> KV <b>439,296 tok</b>（+15% vs NVFP4）</td>
+        </tr>
+        <tr class="hl">
+          <td><strong>Phase 7 · BitLoom v2</strong></td>
+          <td><span class="badge b-green">PASSED</span></td>
+          <td>Format v2 (<code>"0.2"</code>，ADR-0005)：<code>escape_int7_v2</code> Dense &amp; 3D MoE + <code>qat_mxfp4_v2</code> + <code>bitmap_fp8</code> 2-CTA DiT + <code>EP=2</code> 负载均衡 + 5-SM 零 <code>csrc/</code> Docker <code>:v2</code></td>
+          <td>全 25 算子跨 <code>SM86/89/120</code> <b>100% 0B Spill</b>；<code>:v2</code> 镜像净增 <code>+140.9 MiB</code> / <code>140.6 ms</code> 冷加载；旗舰实测 <code>Gemma 4 26B</code> <b>18.84 GB (5.60 bpw, 26.32 dB)</b>、<code>Hy-MT3 30B</code> <b>20.36 GB (5.41 bpw)</b>、<code>Qwen3.5-4B</code> <b>4.04 GB (4.95 bpw, KL 0.0159)</b></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="footer-note">
+      BitLoom v2 Architecture Explainer · 派生自 <code>docs/reference/format-spec.md</code>、<code>docs/reference/quant-precision-matrix.md</code> 与 <code>docs/decision/0001–0005</code>（置于 <code>docs/explainers/quant-format.html</code>，单文件零外部 CDN 依赖，离线浏览器直接打开即可交互）。
+    </div>
+  </main>
+</div>
+
+<script>
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function calcEsc() {
+  const paramsB = parseFloat(document.getElementById('r-params').value);
+  const escPct = parseFloat(document.getElementById('r-esc').value);
+  const escMode = document.getElementById('s-escbits').value;
+  const keepPct = parseFloat(document.getElementById('r-keep').value);
+
+  document.getElementById('v-params').textContent = paramsB + ' B';
+  document.getElementById('v-esc').textContent = escPct + '%';
+  document.getElementById('v-keep').textContent = keepPct + '%';
+
+  const pEsc = escPct / 100.0;
+  let compBpw;
+  if (escMode === 'v2') {
+    // Format v2: 4-bit main plane + dynamic 4/5/6-bit (avg ~4.88b) + 0.0645 bpw fused u14+2b + 0.008 row scale
+    compBpw = 4.0 + pEsc * 4.88 + 0.0725;
+  } else {
+    const escBits = parseFloat(escMode);
+    // Format v1: 4-bit main plane + pEsc * escBits + 0.125 bpw block offset + ~0.008 row scale
+    compBpw = 4.0 + pEsc * escBits + 0.133;
+  }
+  const keepBpw = 12.16; // bitmap_bf16 0-ULP lossless
+  const avgBpw = (1 - keepPct / 100.0) * compBpw + (keepPct / 100.0) * keepBpw;
+
+  const bytesToGiB = b => b / (1024 ** 3);
+  const vramBitloom = bytesToGiB(paramsB * 1e9 * avgBpw / 8.0);
+  const vramBf16 = bytesToGiB(paramsB * 1e9 * 16.0 / 8.0);
+  const vramFp8 = bytesToGiB(paramsB * 1e9 * 8.0 / 8.0);
+  const kvLeft = 40.0 - vramBitloom;
+
+  document.getElementById('o-bpw').textContent = compBpw.toFixed(2) + ' bpw';
+  document.getElementById('o-bpw-sub').textContent = '整模加权 ' + avgBpw.toFixed(2) + ' bpw (含 0-ULP 保留层)';
+  document.getElementById('o-vram').textContent = vramBitloom.toFixed(1) + ' GiB';
+  document.getElementById('o-vram-cmp').textContent = 'BF16 ' + vramBf16.toFixed(1) + ' / FP8 ' + vramFp8.toFixed(1) + ' GiB';
+  document.getElementById('o-kv').textContent = kvLeft >= 0 ? kvLeft.toFixed(1) + ' GiB' : '超 ' + (-kvLeft).toFixed(1) + ' GiB';
+  document.getElementById('o-kv').style.color = kvLeft >= 4 ? '#34d399' : (kvLeft >= 0 ? '#fbbf24' : '#fb7185');
+  document.getElementById('o-kv-fit').textContent = kvLeft >= 4 ? '双 20 GiB (40 GiB) 轻松部署' : (kvLeft >= 0 ? '双 20 GiB 紧凑可放' : '需 4+ 卡或冷专家 Offload');
+  document.getElementById('o-spd').textContent = (16.0 / avgBpw).toFixed(2) + '× / ' + (8.0 / avgBpw).toFixed(2) + '×';
+}
+
+function calcMoe() {
+  const E = parseFloat(document.getElementById('rm-e').value);
+  const K = parseFloat(document.getElementById('rm-k').value);
+  const S = parseFloat(document.getElementById('rm-s').value);
+  const m = parseFloat(document.getElementById('rm-m').value);
+
+  document.getElementById('m-e').textContent = E;
+  document.getElementById('m-k').textContent = K;
+  document.getElementById('m-s').textContent = S.toFixed(1) + '×';
+  document.getElementById('m-m').textContent = m;
+
+  const lowB = 5.2;   // escape_int7
+  const highB = 10.8; // bitmap_bf16 lossless
+  const dB = highB - lowB;
+  const fBar = Math.min(K / E, 0.99);
+
+  const staticBase = (E + S) * lowB;
+  const staticA = staticBase + S * dB;
+  const staticB = staticBase + m * dB;
+  const staticDeltaPct = 100.0 * (staticB - staticA) / staticA;
+
+  const actBase = (K + S) * lowB;
+  const actA = actBase + S * dB;
+  const actB = actBase + (m * fBar) * dB;
+  const savePct = 100.0 * (actA - actB) / actA;
+
+  let bStarStr = '∞';
+  let bStarNum = Infinity;
+  if (m > S) {
+    bStarNum = Math.log(1.0 - S / m) / Math.log(1.0 - fBar);
+    bStarStr = bStarNum.toFixed(1);
+  }
+
+  document.getElementById('om-save').textContent = (savePct >= 0 ? '-' : '+') + Math.abs(savePct).toFixed(1) + '%';
+  document.getElementById('om-save').style.color = savePct > 0 ? '#34d399' : '#fb7185';
+  document.getElementById('om-bstar').textContent = bStarStr;
+  document.getElementById('om-vram').textContent = (staticDeltaPct >= 0 ? '+' : '') + staticDeltaPct.toFixed(2) + '%';
+  document.getElementById('om-rec').textContent = bStarNum >= 6 ? '私有化 / 低并发优选' : '仅单流极低并发优选';
+  document.getElementById('om-rec-sub').textContent = isFinite(bStarNum) ? ('并发 B < ' + Math.floor(bStarNum) + ' 省激活带宽') : '任意并发均不输策略 A';
+}
+
+calcEsc();
+calcMoe();
+</script>
+</body>
+</html>

@@ -1,0 +1,1496 @@
+{
+  "benchmark": "P4-4 (W043): Gemma 4 26B-A4B SM86 Kernel Tuning End-to-End Verification (W038 vs W040+ vs NVFP4)",
+  "generated_at": "2026-12-11",
+  "hardware": "2x NVIDIA GeForce RTX 3080 20GB (SM86, 40 GiB total VRAM, 760 GB/s per GPU)",
+  "serving_contract": {
+    "engine": "vllm-bitloom (vllm 0.34.0 V1 Engine, FULL_AND_PIECEWISE CUDA Graph)",
+    "max_model_len": 131072,
+    "gpu_memory_utilization": 0.9,
+    "enable_prefix_caching": true,
+    "limit_mm_per_prompt": {
+      "image": 16
+    },
+    "mm_processor_kwargs": {
+      "max_soft_tokens": 280
+    },
+    "speculative_decoding": "MTP=2 (google/gemma-4-26B-A4B-it-assistant)",
+    "tool_call_parser": "gemma4",
+    "reasoning_parser": "gemma4"
+  },
+  "models": {
+    "bitloom_gold": "<BITLOOM_GOLD_DIR>",
+    "redhat_nvfp4": "/models/RedHatAI/gemma-4-26B-A4B-it-NVFP4",
+    "mtp2_assistant": "/models/google/gemma-4-26B-A4B-it-assistant"
+  },
+  "comparisons": {
+    "tp2_fused_ar_mtp2": {
+      "decode_b1_code_256": {
+        "w038_decode_tok_s": 181.59,
+        "w040_decode_tok_s": 220.11,
+        "nvfp4_decode_tok_s": 292.24,
+        "speedup_vs_w038": 1.2121,
+        "pct_gain_vs_w038": 21.21,
+        "pct_of_nvfp4_w038": 62.14,
+        "pct_of_nvfp4_w040": 75.32,
+        "w038_mtp_alpha": 0.7419,
+        "w040_mtp_alpha": 0.786,
+        "w040_mtp_mean_len": 2.5719,
+        "w038_tpot_ms": 5.507,
+        "w040_tpot_ms": 4.543,
+        "nvfp4_tpot_ms": 3.422,
+        "tpot_delta_ms": -0.964,
+        "w038_ttft_ms": 68.34,
+        "w040_ttft_ms": 52.85,
+        "nvfp4_ttft_ms": 32.31,
+        "ttft_pct_change": -22.67
+      },
+      "decode_b1_prose_256": {
+        "w038_decode_tok_s": 163.6,
+        "w040_decode_tok_s": 193.89,
+        "nvfp4_decode_tok_s": 258.29,
+        "speedup_vs_w038": 1.1851,
+        "pct_gain_vs_w038": 18.51,
+        "pct_of_nvfp4_w038": 63.34,
+        "pct_of_nvfp4_w040": 75.07,
+        "w038_mtp_alpha": 0.6512,
+        "w040_mtp_alpha": 0.6571,
+        "w040_mtp_mean_len": 2.3142,
+        "w038_tpot_ms": 6.112,
+        "w040_tpot_ms": 5.158,
+        "nvfp4_tpot_ms": 3.872,
+        "tpot_delta_ms": -0.954,
+        "w038_ttft_ms": 70.1,
+        "w040_ttft_ms": 58.22,
+        "nvfp4_ttft_ms": 34.47,
+        "ttft_pct_change": -16.95
+      },
+      "batch_b4_128": {
+        "w038_decode_tok_s": 322.14,
+        "w040_decode_tok_s": 419.47,
+        "nvfp4_decode_tok_s": 606.05,
+        "speedup_vs_w038": 1.3021,
+        "pct_gain_vs_w038": 30.21,
+        "pct_of_nvfp4_w038": 53.15,
+        "pct_of_nvfp4_w040": 69.21,
+        "w038_mtp_alpha": 0.6367,
+        "w040_mtp_alpha": 0.635,
+        "w040_mtp_mean_len": 2.2699
+      },
+      "batch_b8_128": {
+        "w038_decode_tok_s": 461.79,
+        "w040_decode_tok_s": 580.61,
+        "nvfp4_decode_tok_s": 863.95,
+        "speedup_vs_w038": 1.2573,
+        "pct_gain_vs_w038": 25.73,
+        "pct_of_nvfp4_w038": 53.45,
+        "pct_of_nvfp4_w040": 67.2,
+        "w038_mtp_alpha": 0.6616,
+        "w040_mtp_alpha": 0.6368,
+        "w040_mtp_mean_len": 2.2736
+      }
+    },
+    "ep2_fused_ar_mtp2": {
+      "decode_b1_code_256": {
+        "w038_decode_tok_s": 168.32,
+        "w040_decode_tok_s": 207.14,
+        "nvfp4_decode_tok_s": 292.24,
+        "speedup_vs_w038": 1.2306,
+        "pct_gain_vs_w038": 23.06,
+        "pct_of_nvfp4_w038": 57.6,
+        "pct_of_nvfp4_w040": 70.88,
+        "w038_mtp_alpha": 0.7331,
+        "w040_mtp_alpha": 0.7565,
+        "w040_mtp_mean_len": 2.5131,
+        "w038_tpot_ms": 5.941,
+        "w040_tpot_ms": 4.828,
+        "nvfp4_tpot_ms": 3.422,
+        "tpot_delta_ms": -1.113,
+        "w038_ttft_ms": 64.3,
+        "w040_ttft_ms": 50.7,
+        "nvfp4_ttft_ms": 32.31,
+        "ttft_pct_change": -21.15
+      },
+      "decode_b1_prose_256": {
+        "w038_decode_tok_s": 156.53,
+        "w040_decode_tok_s": 188.6,
+        "nvfp4_decode_tok_s": 258.29,
+        "speedup_vs_w038": 1.2049,
+        "pct_gain_vs_w038": 20.49,
+        "pct_of_nvfp4_w038": 60.6,
+        "pct_of_nvfp4_w040": 73.02,
+        "w038_mtp_alpha": 0.6571,
+        "w040_mtp_alpha": 0.6677,
+        "w040_mtp_mean_len": 2.3354,
+        "w038_tpot_ms": 6.389,
+        "w040_tpot_ms": 5.302,
+        "nvfp4_tpot_ms": 3.872,
+        "tpot_delta_ms": -1.087,
+        "w038_ttft_ms": 73.7,
+        "w040_ttft_ms": 59.17,
+        "nvfp4_ttft_ms": 34.47,
+        "ttft_pct_change": -19.72
+      },
+      "batch_b4_128": {
+        "w038_decode_tok_s": 331.94,
+        "w040_decode_tok_s": 417.35,
+        "nvfp4_decode_tok_s": 606.05,
+        "speedup_vs_w038": 1.2573,
+        "pct_gain_vs_w038": 25.73,
+        "pct_of_nvfp4_w038": 54.77,
+        "pct_of_nvfp4_w040": 68.86,
+        "w038_mtp_alpha": 0.6359,
+        "w040_mtp_alpha": 0.6443,
+        "w040_mtp_mean_len": 2.2886
+      },
+      "batch_b8_128": {
+        "w038_decode_tok_s": 477.22,
+        "w040_decode_tok_s": 579.52,
+        "nvfp4_decode_tok_s": 863.95,
+        "speedup_vs_w038": 1.2144,
+        "pct_gain_vs_w038": 21.44,
+        "pct_of_nvfp4_w038": 55.24,
+        "pct_of_nvfp4_w040": 67.08,
+        "w038_mtp_alpha": 0.6657,
+        "w040_mtp_alpha": 0.6511,
+        "w040_mtp_mean_len": 2.3022
+      }
+    }
+  },
+  "runs": {
+    "w038_bitloom_gold_tp2_mtp2": {
+      "label": "bitloom_gold_tp2_mtp2",
+      "model_dir": "<BITLOOM_GOLD_DIR>",
+      "assistant_dir": "/tmp/gemma4_assistant_nvme",
+      "tp_size": 2,
+      "num_spec_tokens": 2,
+      "max_model_len": 131072,
+      "gpu_mem": 0.9,
+      "env_tuning": {
+        "VLLM_BITLOOM_GEMMA4_OVERLAP": "fused_ar",
+        "VLLM_BITLOOM_GEMMA4_MOE_EP": "0",
+        "VLLM_BITLOOM_DRAFT_QUANT": null
+      },
+      "startup": {
+        "model_memory_gib_per_gpu": 12.17,
+        "model_load_time_s": 46.896904,
+        "kv_cache_gib": 4.72,
+        "kv_cache_tokens": 152494,
+        "max_concurrency": 1.16,
+        "max_concurrency_len": 131072,
+        "cuda_graph_capture_s": 3.0,
+        "startup_wall_s": 111.08,
+        "nvidia_smi_used_mib": [
+          16039,
+          16053
+        ]
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_code_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 74,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 68.34,
+          "median_elapsed_s": 1.474,
+          "e2e_tok_per_s": 173.68,
+          "decode_tok_per_s": 181.59,
+          "tpot_ms": 5.507,
+          "mtp_stats": {
+            "num_drafts": 310,
+            "num_draft_tokens": 620,
+            "num_accepted_tokens": 460,
+            "acceptance_rate_alpha": 0.7419,
+            "mean_accepted_length": 2.4839,
+            "per_pos_acceptance": {
+              "0": 0.8419,
+              "1": 0.6419
+            }
+          }
+        },
+        {
+          "name": "decode_b1_prose_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 87,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 70.1,
+          "median_elapsed_s": 1.6332,
+          "e2e_tok_per_s": 156.75,
+          "decode_tok_per_s": 163.6,
+          "tpot_ms": 6.112,
+          "mtp_stats": {
+            "num_drafts": 334,
+            "num_draft_tokens": 668,
+            "num_accepted_tokens": 435,
+            "acceptance_rate_alpha": 0.6512,
+            "mean_accepted_length": 2.3024,
+            "per_pos_acceptance": {
+              "0": 0.7635,
+              "1": 0.5389
+            }
+          }
+        },
+        {
+          "name": "batch_b4_128",
+          "batch_size": 4,
+          "prompt_tokens_mean": 58.8,
+          "output_tokens_per_trial": 512,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 1.5894,
+          "e2e_tok_per_s": 322.14,
+          "decode_tok_per_s": 322.14,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 450,
+            "num_draft_tokens": 900,
+            "num_accepted_tokens": 573,
+            "acceptance_rate_alpha": 0.6367,
+            "mean_accepted_length": 2.2733,
+            "per_pos_acceptance": {
+              "0": 0.7511,
+              "1": 0.5222
+            }
+          }
+        },
+        {
+          "name": "batch_b8_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 59.1,
+          "output_tokens_per_trial": 1024,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 2.2174,
+          "e2e_tok_per_s": 461.79,
+          "decode_tok_per_s": 461.79,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 882,
+            "num_draft_tokens": 1764,
+            "num_accepted_tokens": 1167,
+            "acceptance_rate_alpha": 0.6616,
+            "mean_accepted_length": 2.3231,
+            "per_pos_acceptance": {
+              "0": 0.7698,
+              "1": 0.5533
+            }
+          }
+        }
+      ],
+      "thinking_tools": {
+        "passed": 13,
+        "total": 13,
+        "checks": [
+          {
+            "name": "thinking_off",
+            "ok": true,
+            "detail": "content='pong'"
+          },
+          {
+            "name": "thinking_on",
+            "ok": true,
+            "detail": "reasoning_len=654 content='7 and 13), it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_default",
+            "ok": true,
+            "detail": "content='323'"
+          },
+          {
+            "name": "reasoning_effort_medium",
+            "ok": true,
+            "detail": "reasoning_len=654 content='7 and 13), it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_on_stream",
+            "ok": true,
+            "detail": "chunks=179 reasoning_len=654"
+          },
+          {
+            "name": "tool_auto",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Tokyo'}"
+          },
+          {
+            "name": "tool_roundtrip",
+            "ok": true,
+            "detail": "content='The current weather in Tokyo is 18°C with light rain and 82% humidity.'"
+          },
+          {
+            "name": "tool_required",
+            "ok": true,
+            "detail": "names=['get_weather']"
+          },
+          {
+            "name": "tool_none",
+            "ok": true,
+            "detail": "content='4'"
+          },
+          {
+            "name": "tool_named",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Osaka'}"
+          },
+          {
+            "name": "thinking_plus_tool",
+            "ok": true,
+            "detail": "reasoning_len=205 names=['get_weather'] args={'city': 'Berlin'}"
+          },
+          {
+            "name": "tool_auto_stream",
+            "ok": true,
+            "detail": "chunks=5 names=['get_weather'] args={'city': 'Seoul'}"
+          },
+          {
+            "name": "tool_parallel",
+            "ok": true,
+            "detail": "names=['get_weather', 'get_time']"
+          }
+        ]
+      },
+      "business_accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 6/6 assertions",
+          "prompt_tokens": 103,
+          "output_tokens": 670
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 102,
+          "output_tokens": 220
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "FINAL_ANSWER=425 (expected 425)",
+          "prompt_tokens": 123,
+          "output_tokens": 345
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 82,
+          "output_tokens": 374
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 173,
+          "output_tokens": 143
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 174,
+          "output_tokens": 58
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2556,
+          "output_tokens": 25
+        },
+        {
+          "task_id": "niah_16k",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 18136,
+          "output_tokens": 26
+        }
+      ]
+    },
+    "w040_bitloom_gold_tp2_mtp2": {
+      "label": "bitloom_gold_tp2_mtp2_w040",
+      "model_dir": "<BITLOOM_GOLD_DIR>",
+      "assistant_dir": "/models/google/gemma-4-26B-A4B-it-assistant",
+      "tp_size": 2,
+      "num_spec_tokens": 2,
+      "max_model_len": 131072,
+      "gpu_mem": 0.9,
+      "env_tuning": {
+        "VLLM_BITLOOM_GEMMA4_OVERLAP": "fused_ar",
+        "VLLM_BITLOOM_GEMMA4_MOE_EP": "0",
+        "VLLM_BITLOOM_DRAFT_QUANT": null
+      },
+      "startup": {
+        "model_memory_gib_per_gpu": 12.18,
+        "model_load_time_s": 47.745074,
+        "kv_cache_gib": 4.73,
+        "kv_cache_tokens": 155292,
+        "max_concurrency": 1.18,
+        "max_concurrency_len": 131072,
+        "cuda_graph_capture_s": 4.0,
+        "startup_wall_s": 211.62,
+        "nvidia_smi_used_mib": [
+          16043,
+          16057
+        ]
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_code_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 74,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 52.85,
+          "median_elapsed_s": 1.2143,
+          "e2e_tok_per_s": 210.82,
+          "decode_tok_per_s": 220.11,
+          "tpot_ms": 4.543,
+          "mtp_stats": {
+            "num_drafts": 299,
+            "num_draft_tokens": 598,
+            "num_accepted_tokens": 470,
+            "acceptance_rate_alpha": 0.786,
+            "mean_accepted_length": 2.5719,
+            "per_pos_acceptance": {
+              "0": 0.8729,
+              "1": 0.699
+            }
+          }
+        },
+        {
+          "name": "decode_b1_prose_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 87,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 58.22,
+          "median_elapsed_s": 1.3692,
+          "e2e_tok_per_s": 186.97,
+          "decode_tok_per_s": 193.89,
+          "tpot_ms": 5.158,
+          "mtp_stats": {
+            "num_drafts": 331,
+            "num_draft_tokens": 662,
+            "num_accepted_tokens": 435,
+            "acceptance_rate_alpha": 0.6571,
+            "mean_accepted_length": 2.3142,
+            "per_pos_acceptance": {
+              "0": 0.7704,
+              "1": 0.5438
+            }
+          }
+        },
+        {
+          "name": "batch_b4_128",
+          "batch_size": 4,
+          "prompt_tokens_mean": 58.8,
+          "output_tokens_per_trial": 512,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 1.2206,
+          "e2e_tok_per_s": 419.47,
+          "decode_tok_per_s": 419.47,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 452,
+            "num_draft_tokens": 904,
+            "num_accepted_tokens": 574,
+            "acceptance_rate_alpha": 0.635,
+            "mean_accepted_length": 2.2699,
+            "per_pos_acceptance": {
+              "0": 0.7456,
+              "1": 0.5243
+            }
+          }
+        },
+        {
+          "name": "batch_b8_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 59.1,
+          "output_tokens_per_trial": 1024,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 1.7637,
+          "e2e_tok_per_s": 580.61,
+          "decode_tok_per_s": 580.61,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 899,
+            "num_draft_tokens": 1798,
+            "num_accepted_tokens": 1145,
+            "acceptance_rate_alpha": 0.6368,
+            "mean_accepted_length": 2.2736,
+            "per_pos_acceptance": {
+              "0": 0.743,
+              "1": 0.5306
+            }
+          }
+        }
+      ],
+      "thinking_tools": {
+        "passed": 13,
+        "total": 13,
+        "checks": [
+          {
+            "name": "thinking_off",
+            "ok": true,
+            "detail": "content='pong'"
+          },
+          {
+            "name": "thinking_on",
+            "ok": true,
+            "detail": "reasoning_len=654 content='7 and 13), it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_default",
+            "ok": true,
+            "detail": "content='323'"
+          },
+          {
+            "name": "reasoning_effort_medium",
+            "ok": true,
+            "detail": "reasoning_len=654 content='7 and 13), it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_on_stream",
+            "ok": true,
+            "detail": "chunks=179 reasoning_len=654"
+          },
+          {
+            "name": "tool_auto",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Tokyo'}"
+          },
+          {
+            "name": "tool_roundtrip",
+            "ok": true,
+            "detail": "content='The current weather in Tokyo is 18°C with light rain and 82% humidity.'"
+          },
+          {
+            "name": "tool_required",
+            "ok": true,
+            "detail": "names=['get_weather']"
+          },
+          {
+            "name": "tool_none",
+            "ok": true,
+            "detail": "content='4'"
+          },
+          {
+            "name": "tool_named",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Osaka'}"
+          },
+          {
+            "name": "thinking_plus_tool",
+            "ok": true,
+            "detail": "reasoning_len=205 names=['get_weather'] args={'city': 'Berlin'}"
+          },
+          {
+            "name": "tool_auto_stream",
+            "ok": true,
+            "detail": "chunks=5 names=['get_weather'] args={'city': 'Seoul'}"
+          },
+          {
+            "name": "tool_parallel",
+            "ok": true,
+            "detail": "names=['get_weather', 'get_time']"
+          }
+        ]
+      },
+      "business_accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 6/6 assertions",
+          "prompt_tokens": 103,
+          "output_tokens": 664
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 102,
+          "output_tokens": 219
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "FINAL_ANSWER=425 (expected 425)",
+          "prompt_tokens": 123,
+          "output_tokens": 333
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 82,
+          "output_tokens": 374
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 173,
+          "output_tokens": 143
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 174,
+          "output_tokens": 58
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2556,
+          "output_tokens": 25
+        },
+        {
+          "task_id": "niah_16k",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 18136,
+          "output_tokens": 26
+        }
+      ]
+    },
+    "w038_bitloom_gold_ep2_mtp2": {
+      "label": "bitloom_gold_ep2_mtp2",
+      "model_dir": "<BITLOOM_GOLD_DIR>",
+      "assistant_dir": "/tmp/gemma4_assistant_nvme",
+      "tp_size": 2,
+      "num_spec_tokens": 2,
+      "max_model_len": 131072,
+      "gpu_mem": 0.9,
+      "env_tuning": {
+        "VLLM_BITLOOM_GEMMA4_OVERLAP": "fused_ar",
+        "VLLM_BITLOOM_GEMMA4_MOE_EP": "1",
+        "VLLM_BITLOOM_DRAFT_QUANT": null
+      },
+      "startup": {
+        "model_memory_gib_per_gpu": 11.73,
+        "model_load_time_s": 51.496516,
+        "kv_cache_gib": 5.28,
+        "kv_cache_tokens": 177677,
+        "max_concurrency": 1.36,
+        "max_concurrency_len": 131072,
+        "cuda_graph_capture_s": 3.0,
+        "startup_wall_s": 117.1,
+        "nvidia_smi_used_mib": [
+          15839,
+          15949
+        ]
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_code_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 74,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 64.3,
+          "median_elapsed_s": 1.5793,
+          "e2e_tok_per_s": 162.1,
+          "decode_tok_per_s": 168.32,
+          "tpot_ms": 5.941,
+          "mtp_stats": {
+            "num_drafts": 311,
+            "num_draft_tokens": 622,
+            "num_accepted_tokens": 456,
+            "acceptance_rate_alpha": 0.7331,
+            "mean_accepted_length": 2.4662,
+            "per_pos_acceptance": {
+              "0": 0.8424,
+              "1": 0.6238
+            }
+          }
+        },
+        {
+          "name": "decode_b1_prose_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 87,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 73.7,
+          "median_elapsed_s": 1.6982,
+          "e2e_tok_per_s": 150.75,
+          "decode_tok_per_s": 156.53,
+          "tpot_ms": 6.389,
+          "mtp_stats": {
+            "num_drafts": 331,
+            "num_draft_tokens": 662,
+            "num_accepted_tokens": 435,
+            "acceptance_rate_alpha": 0.6571,
+            "mean_accepted_length": 2.3142,
+            "per_pos_acceptance": {
+              "0": 0.7583,
+              "1": 0.5559
+            }
+          }
+        },
+        {
+          "name": "batch_b4_128",
+          "batch_size": 4,
+          "prompt_tokens_mean": 58.8,
+          "output_tokens_per_trial": 512,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 1.5424,
+          "e2e_tok_per_s": 331.94,
+          "decode_tok_per_s": 331.94,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 449,
+            "num_draft_tokens": 898,
+            "num_accepted_tokens": 571,
+            "acceptance_rate_alpha": 0.6359,
+            "mean_accepted_length": 2.2717,
+            "per_pos_acceptance": {
+              "0": 0.7483,
+              "1": 0.5234
+            }
+          }
+        },
+        {
+          "name": "batch_b8_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 59.1,
+          "output_tokens_per_trial": 1024,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 2.1457,
+          "e2e_tok_per_s": 477.22,
+          "decode_tok_per_s": 477.22,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 878,
+            "num_draft_tokens": 1756,
+            "num_accepted_tokens": 1169,
+            "acceptance_rate_alpha": 0.6657,
+            "mean_accepted_length": 2.3314,
+            "per_pos_acceptance": {
+              "0": 0.7699,
+              "1": 0.5615
+            }
+          }
+        }
+      ],
+      "thinking_tools": {
+        "passed": 13,
+        "total": 13,
+        "checks": [
+          {
+            "name": "thinking_off",
+            "ok": true,
+            "detail": "content='pong'"
+          },
+          {
+            "name": "thinking_on",
+            "ok": true,
+            "detail": "reasoning_len=654 content='7 and 13), it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_default",
+            "ok": true,
+            "detail": "content='323'"
+          },
+          {
+            "name": "reasoning_effort_medium",
+            "ok": true,
+            "detail": "reasoning_len=654 content='7 and 13), it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_on_stream",
+            "ok": true,
+            "detail": "chunks=179 reasoning_len=654"
+          },
+          {
+            "name": "tool_auto",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Tokyo'}"
+          },
+          {
+            "name": "tool_roundtrip",
+            "ok": true,
+            "detail": "content='The current weather in Tokyo is 18°C with light rain and 82% humidity.'"
+          },
+          {
+            "name": "tool_required",
+            "ok": true,
+            "detail": "names=['get_weather']"
+          },
+          {
+            "name": "tool_none",
+            "ok": true,
+            "detail": "content='4'"
+          },
+          {
+            "name": "tool_named",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Osaka'}"
+          },
+          {
+            "name": "thinking_plus_tool",
+            "ok": true,
+            "detail": "reasoning_len=205 names=['get_weather'] args={'city': 'Berlin'}"
+          },
+          {
+            "name": "tool_auto_stream",
+            "ok": true,
+            "detail": "chunks=5 names=['get_weather'] args={'city': 'Seoul'}"
+          },
+          {
+            "name": "tool_parallel",
+            "ok": true,
+            "detail": "names=['get_weather', 'get_time']"
+          }
+        ]
+      },
+      "business_accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 6/6 assertions",
+          "prompt_tokens": 103,
+          "output_tokens": 670
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 102,
+          "output_tokens": 220
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "FINAL_ANSWER=425 (expected 425)",
+          "prompt_tokens": 123,
+          "output_tokens": 335
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 82,
+          "output_tokens": 374
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 173,
+          "output_tokens": 143
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 174,
+          "output_tokens": 58
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2556,
+          "output_tokens": 25
+        },
+        {
+          "task_id": "niah_16k",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 18136,
+          "output_tokens": 26
+        }
+      ]
+    },
+    "w040_bitloom_gold_ep2_mtp2": {
+      "label": "bitloom_gold_ep2_mtp2_w040",
+      "model_dir": "<BITLOOM_GOLD_DIR>",
+      "assistant_dir": "/models/google/gemma-4-26B-A4B-it-assistant",
+      "tp_size": 2,
+      "num_spec_tokens": 2,
+      "max_model_len": 131072,
+      "gpu_mem": 0.9,
+      "env_tuning": {
+        "VLLM_BITLOOM_GEMMA4_OVERLAP": "fused_ar",
+        "VLLM_BITLOOM_GEMMA4_MOE_EP": "1",
+        "VLLM_BITLOOM_DRAFT_QUANT": null
+      },
+      "startup": {
+        "model_memory_gib_per_gpu": 11.63,
+        "model_load_time_s": 51.646376,
+        "kv_cache_gib": 5.28,
+        "kv_cache_tokens": 179775,
+        "max_concurrency": 1.37,
+        "max_concurrency_len": 131072,
+        "cuda_graph_capture_s": 3.0,
+        "startup_wall_s": 118.61,
+        "nvidia_smi_used_mib": [
+          15837,
+          15947
+        ]
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_code_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 74,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 50.7,
+          "median_elapsed_s": 1.2817,
+          "e2e_tok_per_s": 199.73,
+          "decode_tok_per_s": 207.14,
+          "tpot_ms": 4.828,
+          "mtp_stats": {
+            "num_drafts": 306,
+            "num_draft_tokens": 612,
+            "num_accepted_tokens": 463,
+            "acceptance_rate_alpha": 0.7565,
+            "mean_accepted_length": 2.5131,
+            "per_pos_acceptance": {
+              "0": 0.8497,
+              "1": 0.6634
+            }
+          }
+        },
+        {
+          "name": "decode_b1_prose_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 87,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 59.17,
+          "median_elapsed_s": 1.4122,
+          "e2e_tok_per_s": 181.28,
+          "decode_tok_per_s": 188.6,
+          "tpot_ms": 5.302,
+          "mtp_stats": {
+            "num_drafts": 328,
+            "num_draft_tokens": 656,
+            "num_accepted_tokens": 438,
+            "acceptance_rate_alpha": 0.6677,
+            "mean_accepted_length": 2.3354,
+            "per_pos_acceptance": {
+              "0": 0.7713,
+              "1": 0.564
+            }
+          }
+        },
+        {
+          "name": "batch_b4_128",
+          "batch_size": 4,
+          "prompt_tokens_mean": 58.8,
+          "output_tokens_per_trial": 512,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 1.2268,
+          "e2e_tok_per_s": 417.35,
+          "decode_tok_per_s": 417.35,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 447,
+            "num_draft_tokens": 894,
+            "num_accepted_tokens": 576,
+            "acceptance_rate_alpha": 0.6443,
+            "mean_accepted_length": 2.2886,
+            "per_pos_acceptance": {
+              "0": 0.7584,
+              "1": 0.5302
+            }
+          }
+        },
+        {
+          "name": "batch_b8_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 59.1,
+          "output_tokens_per_trial": 1024,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 1.767,
+          "e2e_tok_per_s": 579.52,
+          "decode_tok_per_s": 579.52,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 890,
+            "num_draft_tokens": 1780,
+            "num_accepted_tokens": 1159,
+            "acceptance_rate_alpha": 0.6511,
+            "mean_accepted_length": 2.3022,
+            "per_pos_acceptance": {
+              "0": 0.7539,
+              "1": 0.5483
+            }
+          }
+        }
+      ],
+      "thinking_tools": {
+        "passed": 13,
+        "total": 13,
+        "checks": [
+          {
+            "name": "thinking_off",
+            "ok": true,
+            "detail": "content='pong'"
+          },
+          {
+            "name": "thinking_on",
+            "ok": true,
+            "detail": "reasoning_len=654 content='7 and 13), it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_default",
+            "ok": true,
+            "detail": "content='323'"
+          },
+          {
+            "name": "reasoning_effort_medium",
+            "ok": true,
+            "detail": "reasoning_len=654 content='7 and 13), it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_on_stream",
+            "ok": true,
+            "detail": "chunks=180 reasoning_len=654"
+          },
+          {
+            "name": "tool_auto",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Tokyo'}"
+          },
+          {
+            "name": "tool_roundtrip",
+            "ok": true,
+            "detail": "content='The current weather in Tokyo is 18°C with light rain and 82% humidity.'"
+          },
+          {
+            "name": "tool_required",
+            "ok": true,
+            "detail": "names=['get_weather']"
+          },
+          {
+            "name": "tool_none",
+            "ok": true,
+            "detail": "content='4'"
+          },
+          {
+            "name": "tool_named",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Osaka'}"
+          },
+          {
+            "name": "thinking_plus_tool",
+            "ok": true,
+            "detail": "reasoning_len=205 names=['get_weather'] args={'city': 'Berlin'}"
+          },
+          {
+            "name": "tool_auto_stream",
+            "ok": true,
+            "detail": "chunks=5 names=['get_weather'] args={'city': 'Seoul'}"
+          },
+          {
+            "name": "tool_parallel",
+            "ok": true,
+            "detail": "names=['get_weather', 'get_time']"
+          }
+        ]
+      },
+      "business_accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 6/6 assertions",
+          "prompt_tokens": 103,
+          "output_tokens": 670
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 102,
+          "output_tokens": 220
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "FINAL_ANSWER=425 (expected 425)",
+          "prompt_tokens": 123,
+          "output_tokens": 345
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 82,
+          "output_tokens": 374
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 173,
+          "output_tokens": 143
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 174,
+          "output_tokens": 58
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2556,
+          "output_tokens": 25
+        },
+        {
+          "task_id": "niah_16k",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 18136,
+          "output_tokens": 26
+        }
+      ]
+    },
+    "w038_redhat_nvfp4_tp2_mtp2": {
+      "label": "nvfp4_mtp2",
+      "model_dir": "/tmp/gemma4_nvfp4_nvme",
+      "assistant_dir": "/tmp/gemma4_assistant_nvme",
+      "tp_size": 2,
+      "num_spec_tokens": 2,
+      "max_model_len": 131072,
+      "gpu_mem": 0.9,
+      "env_tuning": {
+        "VLLM_BITLOOM_GEMMA4_OVERLAP": null,
+        "VLLM_BITLOOM_GEMMA4_MOE_EP": null,
+        "VLLM_BITLOOM_DRAFT_QUANT": null
+      },
+      "startup": {
+        "model_memory_gib_per_gpu": 9.53,
+        "model_load_time_s": 29.681769,
+        "kv_cache_gib": 7.28,
+        "kv_cache_tokens": 381936,
+        "max_concurrency": 2.91,
+        "max_concurrency_len": 131072,
+        "cuda_graph_capture_s": 3.0,
+        "startup_wall_s": 90.05,
+        "nvidia_smi_used_mib": [
+          17037,
+          17037
+        ]
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_code_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 74,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 32.31,
+          "median_elapsed_s": 0.9044,
+          "e2e_tok_per_s": 283.05,
+          "decode_tok_per_s": 292.24,
+          "tpot_ms": 3.422,
+          "mtp_stats": {
+            "num_drafts": 292,
+            "num_draft_tokens": 584,
+            "num_accepted_tokens": 475,
+            "acceptance_rate_alpha": 0.8134,
+            "mean_accepted_length": 2.6267,
+            "per_pos_acceptance": {
+              "0": 0.8664,
+              "1": 0.7603
+            }
+          }
+        },
+        {
+          "name": "decode_b1_prose_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 87,
+          "output_tokens_per_trial": 256,
+          "trials": 3,
+          "ttft_ms": 34.47,
+          "median_elapsed_s": 1.0199,
+          "e2e_tok_per_s": 250.99,
+          "decode_tok_per_s": 258.29,
+          "tpot_ms": 3.872,
+          "mtp_stats": {
+            "num_drafts": 328,
+            "num_draft_tokens": 656,
+            "num_accepted_tokens": 442,
+            "acceptance_rate_alpha": 0.6738,
+            "mean_accepted_length": 2.3476,
+            "per_pos_acceptance": {
+              "0": 0.7683,
+              "1": 0.5793
+            }
+          }
+        },
+        {
+          "name": "batch_b4_128",
+          "batch_size": 4,
+          "prompt_tokens_mean": 58.8,
+          "output_tokens_per_trial": 512,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 0.8448,
+          "e2e_tok_per_s": 606.05,
+          "decode_tok_per_s": 606.05,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 449,
+            "num_draft_tokens": 898,
+            "num_accepted_tokens": 572,
+            "acceptance_rate_alpha": 0.637,
+            "mean_accepted_length": 2.2739,
+            "per_pos_acceptance": {
+              "0": 0.7439,
+              "1": 0.5301
+            }
+          }
+        },
+        {
+          "name": "batch_b8_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 59.1,
+          "output_tokens_per_trial": 1024,
+          "trials": 2,
+          "ttft_ms": null,
+          "median_elapsed_s": 1.1852,
+          "e2e_tok_per_s": 863.95,
+          "decode_tok_per_s": 863.95,
+          "tpot_ms": null,
+          "mtp_stats": {
+            "num_drafts": 905,
+            "num_draft_tokens": 1810,
+            "num_accepted_tokens": 1145,
+            "acceptance_rate_alpha": 0.6326,
+            "mean_accepted_length": 2.2652,
+            "per_pos_acceptance": {
+              "0": 0.7337,
+              "1": 0.5315
+            }
+          }
+        }
+      ],
+      "thinking_tools": {
+        "passed": 13,
+        "total": 13,
+        "checks": [
+          {
+            "name": "thinking_off",
+            "ok": true,
+            "detail": "content='pong'"
+          },
+          {
+            "name": "thinking_on",
+            "ok": true,
+            "detail": "reasoning_len=1083 content=' 7 and 13, it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_default",
+            "ok": true,
+            "detail": "content='323'"
+          },
+          {
+            "name": "reasoning_effort_medium",
+            "ok": true,
+            "detail": "reasoning_len=1084 content=' 7 and 13, it is a composite number, not a prime number.\\n\\nNO'"
+          },
+          {
+            "name": "thinking_on_stream",
+            "ok": true,
+            "detail": "chunks=193 reasoning_len=841"
+          },
+          {
+            "name": "tool_auto",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Tokyo'}"
+          },
+          {
+            "name": "tool_roundtrip",
+            "ok": true,
+            "detail": "content='The current weather in Tokyo is 18°C with light rain and 82% humidity.'"
+          },
+          {
+            "name": "tool_required",
+            "ok": true,
+            "detail": "names=['get_weather']"
+          },
+          {
+            "name": "tool_none",
+            "ok": true,
+            "detail": "content='4'"
+          },
+          {
+            "name": "tool_named",
+            "ok": true,
+            "detail": "names=['get_weather'] args={'city': 'Osaka'}"
+          },
+          {
+            "name": "thinking_plus_tool",
+            "ok": true,
+            "detail": "reasoning_len=205 names=['get_weather'] args={'city': 'Berlin'}"
+          },
+          {
+            "name": "tool_auto_stream",
+            "ok": true,
+            "detail": "chunks=5 names=['get_weather'] args={'city': 'Seoul'}"
+          },
+          {
+            "name": "tool_parallel",
+            "ok": true,
+            "detail": "names=['get_weather', 'get_time']"
+          }
+        ]
+      },
+      "business_accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": false,
+          "score": 0.0,
+          "detail": "failed: SyntaxError: invalid syntax (<code_lru>, line 1)",
+          "prompt_tokens": 103,
+          "output_tokens": 1024
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 102,
+          "output_tokens": 220
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "FINAL_ANSWER=425 (expected 425)",
+          "prompt_tokens": 123,
+          "output_tokens": 336
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 82,
+          "output_tokens": 382
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 173,
+          "output_tokens": 143
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 174,
+          "output_tokens": 58
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2556,
+          "output_tokens": 23
+        },
+        {
+          "task_id": "niah_16k",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 18136,
+          "output_tokens": 24
+        }
+      ]
+    }
+  }
+}

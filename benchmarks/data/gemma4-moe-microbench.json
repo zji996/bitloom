@@ -1,0 +1,134 @@
+{
+  "TP=2": [
+    {
+      "M": 1,
+      "P": 8,
+      "uniq_b": 7,
+      "uniq_s": 1,
+      "times_us": {
+        "bw13": 35.87,
+        "bw2": 28.91,
+        "sw13": 10.02,
+        "sw2": 6.83
+      },
+      "total_us": 81.63,
+      "bw_esc6_gbps": 204.4,
+      "total_bw_gbps": 235.1,
+      "layers30_ms": 2.45
+    },
+    {
+      "M": 3,
+      "P": 24,
+      "uniq_b": 21,
+      "uniq_s": 0,
+      "times_us": {
+        "bw13": 95.29,
+        "bw2": 74.14,
+        "sw13": 4.02,
+        "sw2": 4.84
+      },
+      "total_us": 178.29,
+      "bw_esc6_gbps": 234.5,
+      "total_bw_gbps": 222.9,
+      "layers30_ms": 5.35
+    },
+    {
+      "M": 12,
+      "P": 96,
+      "uniq_b": 66,
+      "uniq_s": 1,
+      "times_us": {
+        "bw13": 304.67,
+        "bw2": 220.07,
+        "sw13": 10.32,
+        "sw2": 8.15
+      },
+      "total_us": 543.21,
+      "bw_esc6_gbps": 238.0,
+      "total_bw_gbps": 240.8,
+      "layers30_ms": 16.3
+    },
+    {
+      "M": 24,
+      "P": 192,
+      "uniq_b": 92,
+      "uniq_s": 3,
+      "times_us": {
+        "bw13": 422.73,
+        "bw2": 305.11,
+        "sw13": 28.34,
+        "sw2": 19.93
+      },
+      "total_us": 776.11,
+      "bw_esc6_gbps": 239.2,
+      "total_bw_gbps": 247.3,
+      "layers30_ms": 23.28
+    }
+  ],
+  "EP=2": [
+    {
+      "M": 1,
+      "P": 8,
+      "uniq_b": 2,
+      "uniq_s": 0,
+      "times_us": {
+        "bw13": 23.96,
+        "bw2": 19.76,
+        "sw13": 3.89,
+        "sw2": 4.06
+      },
+      "total_us": 51.67,
+      "bw_esc6_gbps": 173.1,
+      "total_bw_gbps": 146.5,
+      "layers30_ms": 1.55
+    },
+    {
+      "M": 3,
+      "P": 24,
+      "uniq_b": 9,
+      "uniq_s": 0,
+      "times_us": {
+        "bw13": 84.11,
+        "bw2": 62.03,
+        "sw13": 4.18,
+        "sw2": 4.49
+      },
+      "total_us": 154.81,
+      "bw_esc6_gbps": 233.0,
+      "total_bw_gbps": 220.0,
+      "layers30_ms": 4.64
+    },
+    {
+      "M": 12,
+      "P": 96,
+      "uniq_b": 34,
+      "uniq_s": 1,
+      "times_us": {
+        "bw13": 304.34,
+        "bw2": 173.01,
+        "sw13": 20.24,
+        "sw2": 9.37
+      },
+      "total_us": 506.96,
+      "bw_esc6_gbps": 269.5,
+      "total_bw_gbps": 277.2,
+      "layers30_ms": 15.21
+    },
+    {
+      "M": 24,
+      "P": 192,
+      "uniq_b": 39,
+      "uniq_s": 2,
+      "times_us": {
+        "bw13": 351.7,
+        "bw2": 201.64,
+        "sw13": 35.26,
+        "sw2": 24.83
+      },
+      "total_us": 613.43,
+      "bw_esc6_gbps": 266.7,
+      "total_bw_gbps": 279.4,
+      "layers30_ms": 18.4
+    }
+  ]
+}

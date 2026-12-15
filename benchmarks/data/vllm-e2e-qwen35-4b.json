@@ -1,0 +1,620 @@
+{
+  "hardware": "2× NVIDIA GeForce RTX 3080 (20 GiB)",
+  "vllm_version": "0.34.0",
+  "torch_version": "2.14.0+cu130",
+  "pack": {
+    "source_dir": "/models/Qwen/Qwen3.5-4B",
+    "packed_dir": "<BITLOOM_PACKED_DIR>",
+    "pack_time_s": 269.26,
+    "packed_layers": 256,
+    "absorbed_layers": 222,
+    "unabsorbed_layers": 34,
+    "skipped_layers": 100,
+    "passthrough_tensors": 482,
+    "source_disk_gb": 8.701,
+    "packed_disk_gb": 4.22,
+    "linear_bf16_gb": 6.873,
+    "linear_packed_gb": 2.391,
+    "linear_compression_ratio": 2.8746,
+    "checkpoint_compression_ratio": 2.062,
+    "weighted_escape_rate": 0.17878,
+    "weighted_bpw_esc8": 5.566,
+    "weighted_bpw_esc6": 5.2084,
+    "weighted_sqnr_db": 25.734,
+    "rmsnorm_zero_centered": true
+  },
+  "runs": [
+    {
+      "mode": "bf16",
+      "tp_size": 1,
+      "model_path": "/models/Qwen/Qwen3.5-4B",
+      "max_model_len": 4096,
+      "gpu_memory_utilization": 0.85,
+      "wall_time_s": 95.57,
+      "startup": {
+        "model_load_time_s": 4.65398,
+        "model_memory_gib_per_gpu": 7.94,
+        "kv_cache_tokens": 134795,
+        "kv_cache_gib": 7.84,
+        "max_concurrency": 32.91,
+        "max_concurrency_len": 4096,
+        "cuda_graph_capture_s": 6.0,
+        "mamba_cache_note": null
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 256,
+          "trials": 3,
+          "median_elapsed_s": 3.5623,
+          "output_tokens_total": 256,
+          "output_tok_per_s": 71.86,
+          "tpot_ms": 13.915
+        },
+        {
+          "name": "batch_b8_short64_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.0136,
+          "output_tokens_total": 1024,
+          "output_tok_per_s": 508.54,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b32_short64_128",
+          "batch_size": 32,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.7878,
+          "output_tokens_total": 4096,
+          "output_tok_per_s": 1469.27,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b8_med1024_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 978,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.6784,
+          "output_tokens_total": 1024,
+          "output_tok_per_s": 382.32,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b32_med1024_128",
+          "batch_size": 32,
+          "prompt_tokens_mean": 978,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 5.5563,
+          "output_tokens_total": 4096,
+          "output_tok_per_s": 737.18,
+          "tpot_ms": null
+        }
+      ],
+      "accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 6/6 assertions",
+          "prompt_tokens": 101,
+          "output_tokens": 146,
+          "raw_output": "```python\nfrom collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.cache = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)\n```"
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 94,
+          "output_tokens": 167,
+          "raw_output": "```python\ndef merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    \n    # Sort intervals by start time\n    intervals.sort(key=lambda x: x[0])\n    \n    merged = [intervals[0]]\n    \n    for current in intervals[1:]:\n        last = merged[-1]\n        # Check if current interval overlaps or touches the last merged interval\n        if current[0] <= last[1]:\n            # Merge them by updating the end of the last interval\n            last[1] = max(last[1], current[1])\n        else:\n            # No overlap, add the current interval as a new one\n            merged.append(current)\n    \n    return merged\n```"
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "FINAL_ANSWER=425 (expected 425)",
+          "prompt_tokens": 122,
+          "output_tokens": 383,
+          "raw_output": "To find the number of passing widgets at 2:00 PM, we need to calculate the total production from both lines up to that time and then apply the failure rate.\n\n**Step 1: Calculate production from Line A.**\n*   **Rate:** 40 widgets/hour.\n*   **Start Time:** 8:00 AM.\n*   **End Time:** 2:00 PM.\n*   **Duration:** From 8:00 AM to 2:00 PM is 6 hours.\n*   **Total Line A:** $40 \\text{ widgets/hr} \\times 6 \\text{ hr} = 240$ widgets.\n\n**Step 2: Calculate production from Line B.**\n*   **Rate:** 65 widgets/hour.\n*   **Start Time:** 10:00 AM.\n*   **End Time:** 2:00 PM.\n*   **Duration:** From 10:00 AM to 2:00 PM is 4 hours.\n*   **Total Line B:** $65 \\text{ widgets/hr} \\times 4 \\text{ hr} = 260$ widgets.\n\n**Step 3: Calculate total widgets produced.**\n*   **Total:** $240 + 260 = 500$ widgets.\n\n**Step 4: Calculate passing widgets.**\n*   **Failure Rate:** 15% of all widgets are discarded.\n*   **Pass Rate:** $100\\% - 15\\% = 85\\%$.\n*   **Calculation:** $500 \\times 0.85 = 425$.\n\nFINAL_ANSWER: 425"
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 81,
+          "output_tokens": 347,
+          "raw_output": "Let $x$ be the number of Type X boxes and $y$ be the number of Type Y boxes.\n\n**Step 1: Set up the system of equations.**\nBased on the total number of boxes:\n$$x + y = 46$$\n\nBased on the total weight (Type X is 7 kg, Type Y is 11 kg):\n$$7x + 11y = 410$$\n\n**Step 2: Solve the system.**\nFrom the first equation, express $x$ in terms of $y$:\n$$x = 46 - y$$\n\nSubstitute this into the second equation:\n$$7(46 - y) + 11y = 410$$\n$$322 - 7y + 11y = 410$$\n$$322 + 4y = 410$$\n$$4y = 410 - 322$$\n$$4y = 88$$\n$$y = 22$$\n\nNow, substitute $y = 22$ back into the expression for $x$:\n$$x = 46 - 22$$\n$$x = 24$$\n\n**Step 3: Verify the solution.**\nTotal boxes: $24 + 22 = 46$ (Correct)\nTotal weight: $24 \\times 7 + 22 \\times 11 = 168 + 242 = 410$ kg (Correct)\n\nFINAL_ANSWER: X=24, Y=22"
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 172,
+          "output_tokens": 104,
+          "raw_output": "{\"order_id\": \"ORD-2026-8841\", \"customer\": \"Elena Rostova\", \"items\": [{\"sku\": \"GPU-FAN-90\", \"qty\": 3, \"unit_price\": 24.5}, {\"sku\": \"NVME-HS-04\", \"qty\": 2, \"unit_price\": 18.0}], \"total_usd\": 109.5, \"expedited\": true}"
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 166,
+          "output_tokens": 57,
+          "raw_output": "{\"tool\": \"create_incident\", \"arguments\": {\"service\": \"kv-cache-router\", \"region\": \"ap-northeast-1\", \"severity\": \"high\", \"title\": \"Latency spike on TP2 decode\", \"team\": \"inference-core\"}}"
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2665,
+          "output_tokens": 26,
+          "raw_output": "(1) AURORA-7492-KESTREL\n(2) 18443"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "mode": "bitloom",
+      "tp_size": 1,
+      "model_path": "<BITLOOM_PACKED_DIR>",
+      "max_model_len": 4096,
+      "gpu_memory_utilization": 0.85,
+      "wall_time_s": 89.22,
+      "startup": {
+        "model_load_time_s": 3.218135,
+        "model_memory_gib_per_gpu": 5.29,
+        "kv_cache_tokens": 193629,
+        "kv_cache_gib": 10.42,
+        "max_concurrency": 47.27,
+        "max_concurrency_len": 4096,
+        "cuda_graph_capture_s": 7.0,
+        "mamba_cache_note": null
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 256,
+          "trials": 3,
+          "median_elapsed_s": 2.1574,
+          "output_tokens_total": 256,
+          "output_tok_per_s": 118.66,
+          "tpot_ms": 8.428
+        },
+        {
+          "name": "batch_b8_short64_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 1.6009,
+          "output_tokens_total": 1024,
+          "output_tok_per_s": 639.64,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b32_short64_128",
+          "batch_size": 32,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.7601,
+          "output_tokens_total": 4096,
+          "output_tok_per_s": 1483.99,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b8_med1024_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 978,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.7894,
+          "output_tokens_total": 1024,
+          "output_tok_per_s": 367.1,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b32_med1024_128",
+          "batch_size": 32,
+          "prompt_tokens_mean": 978,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 7.6924,
+          "output_tokens_total": 4096,
+          "output_tok_per_s": 532.47,
+          "tpot_ms": null
+        }
+      ],
+      "accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 6/6 assertions",
+          "prompt_tokens": 101,
+          "output_tokens": 146,
+          "raw_output": "```python\nfrom collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.cache = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)\n```"
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 94,
+          "output_tokens": 178,
+          "raw_output": "```python\ndef merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    \n    # Sort intervals by start time\n    intervals.sort(key=lambda x: x[0])\n    \n    merged = [intervals[0]]\n    \n    for current in intervals[1:]:\n        last_start, last_end = merged[-1]\n        current_start, current_end = current\n        \n        # If intervals overlap or touch, merge them\n        if current_start <= last_end + 1:\n            # Merge by updating the end of the last interval\n            merged[-1] = [last_start, max(last_end, current_end)]\n        else:\n            # No overlap, add the current interval as a new one\n            merged.append(current)\n    \n    return merged\n```"
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "FINAL_ANSWER=425 (expected 425)",
+          "prompt_tokens": 122,
+          "output_tokens": 379,
+          "raw_output": "To find the number of passing widgets at 2:00 PM, we need to calculate the total production from both lines up to that time and then apply the failure rate.\n\n**Step 1: Calculate the duration of production for each line.**\n*   **Line A:** Starts at 8:00 AM and runs until 2:00 PM.\n    *   Duration = 2:00 PM - 8:00 AM = 6 hours.\n*   **Line B:** Starts at 10:00 AM and runs until 2:00 PM.\n    *   Duration = 2:00 PM - 10:00 AM = 4 hours.\n\n**Step 2: Calculate the total widgets produced by each line.**\n*   **Line A Production:** $40 \\text{ widgets/hour} \\times 6 \\text{ hours} = 240$ widgets.\n*   **Line B Production:** $65 \\text{ widgets/hour} \\times 4 \\text{ hours} = 260$ widgets.\n\n**Step 3: Calculate the total widgets produced so far.**\n*   Total Widgets = $240 + 260 = 500$ widgets.\n\n**Step 4: Calculate the number of passing widgets.**\n*   15% of the widgets fail inspection.\n*   Therefore, the percentage of passing widgets is $100\\% - 15\\% = 85\\%$.\n*   Passing Widgets = $500 \\times 0.85$.\n*   Calculation: $500 \\times 0.85 = 425$.\n\nFINAL_ANSWER: 425"
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 81,
+          "output_tokens": 335,
+          "raw_output": "Let $x$ be the number of Type X boxes and $y$ be the number of Type Y boxes.\n\n**Step 1: Set up the system of equations.**\nBased on the total count and total weight:\n1.  Total boxes: $x + y = 46$\n2.  Total weight: $7x + 11y = 410$\n\n**Step 2: Solve the system.**\nFrom equation (1), express $x$ in terms of $y$:\n$x = 46 - y$\n\nSubstitute this into equation (2):\n$7(46 - y) + 11y = 410$\n$322 - 7y + 11y = 410$\n$322 + 4y = 410$\n$4y = 410 - 322$\n$4y = 88$\n$y = 22$\n\nNow substitute $y = 22$ back into the expression for $x$:\n$x = 46 - 22$\n$x = 24$\n\n**Step 3: Verify the solution.**\nNumber of boxes: $24 + 22 = 46$ (Correct)\nTotal weight: $24 \\times 7 + 22 \\times 11 = 168 + 242 = 410$ kg (Correct)\n\nFINAL_ANSWER: X=24, Y=22"
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 172,
+          "output_tokens": 104,
+          "raw_output": "{\"order_id\": \"ORD-2026-8841\", \"customer\": \"Elena Rostova\", \"items\": [{\"sku\": \"GPU-FAN-90\", \"qty\": 3, \"unit_price\": 24.5}, {\"sku\": \"NVME-HS-04\", \"qty\": 2, \"unit_price\": 18.0}], \"total_usd\": 109.5, \"expedited\": true}"
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 166,
+          "output_tokens": 57,
+          "raw_output": "{\"tool\": \"create_incident\", \"arguments\": {\"service\": \"kv-cache-router\", \"region\": \"ap-northeast-1\", \"severity\": \"high\", \"title\": \"Latency spike on TP2 decode\", \"team\": \"inference-core\"}}"
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2665,
+          "output_tokens": 26,
+          "raw_output": "(1) AURORA-7492-KESTREL\n(2) 18443"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "mode": "bf16",
+      "tp_size": 2,
+      "model_path": "/models/Qwen/Qwen3.5-4B",
+      "max_model_len": 4096,
+      "gpu_memory_utilization": 0.85,
+      "wall_time_s": 94.63,
+      "startup": {
+        "model_load_time_s": 4.643448,
+        "model_memory_gib_per_gpu": 4.06,
+        "kv_cache_tokens": 394333,
+        "kv_cache_gib": 11.86,
+        "max_concurrency": 96.27,
+        "max_concurrency_len": 4096,
+        "cuda_graph_capture_s": 6.0,
+        "mamba_cache_note": null
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 256,
+          "trials": 3,
+          "median_elapsed_s": 2.202,
+          "output_tokens_total": 256,
+          "output_tok_per_s": 116.26,
+          "tpot_ms": 8.602
+        },
+        {
+          "name": "batch_b8_short64_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 1.4061,
+          "output_tokens_total": 1024,
+          "output_tok_per_s": 728.25,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b32_short64_128",
+          "batch_size": 32,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.2894,
+          "output_tokens_total": 4096,
+          "output_tok_per_s": 1789.13,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b8_med1024_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 978,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.1292,
+          "output_tokens_total": 1024,
+          "output_tok_per_s": 480.93,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b32_med1024_128",
+          "batch_size": 32,
+          "prompt_tokens_mean": 978,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 5.0516,
+          "output_tokens_total": 4096,
+          "output_tok_per_s": 810.84,
+          "tpot_ms": null
+        }
+      ],
+      "accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 6/6 assertions",
+          "prompt_tokens": 101,
+          "output_tokens": 146,
+          "raw_output": "```python\nfrom collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.cache = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)\n```"
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 94,
+          "output_tokens": 167,
+          "raw_output": "```python\ndef merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    \n    # Sort intervals by start time\n    intervals.sort(key=lambda x: x[0])\n    \n    merged = [intervals[0]]\n    \n    for current in intervals[1:]:\n        last = merged[-1]\n        # Check if current interval overlaps or touches the last merged interval\n        if current[0] <= last[1]:\n            # Merge them by updating the end of the last interval\n            last[1] = max(last[1], current[1])\n        else:\n            # No overlap, add the current interval as a new one\n            merged.append(current)\n    \n    return merged\n```"
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "fallback match 425=True",
+          "prompt_tokens": 122,
+          "output_tokens": 384,
+          "raw_output": "To find the number of passing widgets at 2:00 PM, we need to calculate the total production from both lines up to that time and then apply the failure rate.\n\n**Step 1: Calculate production from Line A.**\n*   Line A starts at 8:00 AM and runs continuously until 2:00 PM.\n*   Duration = 2:00 PM - 8:00 AM = 6 hours.\n*   Rate = 40 widgets/hour.\n*   Total Line A = $6 \\text{ hours} \\times 40 \\text{ widgets/hour} = 240$ widgets.\n\n**Step 2: Calculate production from Line B.**\n*   Line B starts at 10:00 AM and runs until 2:00 PM.\n*   Duration = 2:00 PM - 10:00 AM = 4 hours.\n*   Rate = 65 widgets/hour.\n*   Total Line B = $4 \\text{ hours} \\times 65 \\text{ widgets/hour} = 260$ widgets.\n\n**Step 3: Calculate total widgets produced.**\n*   Total = Line A + Line B\n*   Total = $240 + 260 = 500$ widgets.\n\n**Step 4: Calculate passing widgets.**\n*   15% of the widgets fail, so 85% pass ($100\\% - 15\\% = 85\\%$).\n*   Passing widgets = $500 \\times 0.85$.\n*   Calculation: $500 \\times 0.85 = 425$.\n\nFINAL_ANSWER: "
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 81,
+          "output_tokens": 347,
+          "raw_output": "Let $x$ be the number of Type X boxes and $y$ be the number of Type Y boxes.\n\n**Step 1: Set up the system of equations.**\nBased on the total number of boxes:\n$$x + y = 46$$\n\nBased on the total weight (Type X is 7 kg, Type Y is 11 kg):\n$$7x + 11y = 410$$\n\n**Step 2: Solve the system.**\nFrom the first equation, express $x$ in terms of $y$:\n$$x = 46 - y$$\n\nSubstitute this into the second equation:\n$$7(46 - y) + 11y = 410$$\n$$322 - 7y + 11y = 410$$\n$$322 + 4y = 410$$\n$$4y = 410 - 322$$\n$$4y = 88$$\n$$y = 22$$\n\nNow, substitute $y = 22$ back into the expression for $x$:\n$$x = 46 - 22$$\n$$x = 24$$\n\n**Step 3: Verify the solution.**\nTotal boxes: $24 + 22 = 46$ (Correct)\nTotal weight: $24 \\times 7 + 22 \\times 11 = 168 + 242 = 410$ kg (Correct)\n\nFINAL_ANSWER: X=24, Y=22"
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 172,
+          "output_tokens": 142,
+          "raw_output": "{\n  \"order_id\": \"ORD-2026-8841\",\n  \"customer\": \"Elena Rostova\",\n  \"items\": [\n    {\n      \"sku\": \"GPU-FAN-90\",\n      \"qty\": 3,\n      \"unit_price\": 24.5\n    },\n    {\n      \"sku\": \"NVME-HS-04\",\n      \"qty\": 2,\n      \"unit_price\": 18.0\n    }\n  ],\n  \"total_usd\": 109.5,\n  \"expedited\": true\n}"
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 166,
+          "output_tokens": 57,
+          "raw_output": "{\"tool\": \"create_incident\", \"arguments\": {\"service\": \"kv-cache-router\", \"region\": \"ap-northeast-1\", \"severity\": \"high\", \"title\": \"Latency spike on TP2 decode\", \"team\": \"inference-core\"}}"
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2665,
+          "output_tokens": 26,
+          "raw_output": "(1) AURORA-7492-KESTREL\n(2) 18443"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "mode": "bitloom",
+      "tp_size": 2,
+      "model_path": "<BITLOOM_PACKED_DIR>",
+      "max_model_len": 4096,
+      "gpu_memory_utilization": 0.85,
+      "wall_time_s": 87.95,
+      "startup": {
+        "model_load_time_s": 4.925653,
+        "model_memory_gib_per_gpu": 2.62,
+        "kv_cache_tokens": 463220,
+        "kv_cache_gib": 13.26,
+        "max_concurrency": 113.09,
+        "max_concurrency_len": 4096,
+        "cuda_graph_capture_s": 7.0,
+        "mamba_cache_note": null
+      },
+      "throughput": [
+        {
+          "name": "decode_b1_256",
+          "batch_size": 1,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 256,
+          "trials": 3,
+          "median_elapsed_s": 1.4654,
+          "output_tokens_total": 256,
+          "output_tok_per_s": 174.7,
+          "tpot_ms": 5.724
+        },
+        {
+          "name": "batch_b8_short64_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 1.1616,
+          "output_tokens_total": 1024,
+          "output_tok_per_s": 881.55,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b32_short64_128",
+          "batch_size": 32,
+          "prompt_tokens_mean": 62,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.2196,
+          "output_tokens_total": 4096,
+          "output_tok_per_s": 1845.4,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b8_med1024_128",
+          "batch_size": 8,
+          "prompt_tokens_mean": 978,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 2.1227,
+          "output_tokens_total": 1024,
+          "output_tok_per_s": 482.41,
+          "tpot_ms": null
+        },
+        {
+          "name": "batch_b32_med1024_128",
+          "batch_size": 32,
+          "prompt_tokens_mean": 978,
+          "max_tokens": 128,
+          "trials": 2,
+          "median_elapsed_s": 6.1677,
+          "output_tokens_total": 4096,
+          "output_tok_per_s": 664.11,
+          "tpot_ms": null
+        }
+      ],
+      "accuracy": [
+        {
+          "task_id": "code_lru",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 6/6 assertions",
+          "prompt_tokens": 101,
+          "output_tokens": 146,
+          "raw_output": "```python\nfrom collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.capacity = capacity\n        self.cache = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.capacity:\n            self.cache.popitem(last=False)\n```"
+        },
+        {
+          "task_id": "code_intervals",
+          "category": "code",
+          "passed": true,
+          "score": 1.0,
+          "detail": "compiled & passed 4/4 assertions",
+          "prompt_tokens": 94,
+          "output_tokens": 173,
+          "raw_output": "```python\ndef merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    \n    # Sort intervals by start time\n    sorted_intervals = sorted(intervals, key=lambda x: x[0])\n    \n    merged = [sorted_intervals[0]]\n    \n    for current in sorted_intervals[1:]:\n        last = merged[-1]\n        # Check if current interval overlaps or touches the last merged interval\n        if current[0] <= last[1]:\n            # Merge them by updating the end of the last interval\n            last[1] = max(last[1], current[1])\n        else:\n            # No overlap, add the current interval as a new one\n            merged.append(current)\n    \n    return merged\n```"
+        },
+        {
+          "task_id": "math_algebra",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "FINAL_ANSWER=425 (expected 425)",
+          "prompt_tokens": 122,
+          "output_tokens": 379,
+          "raw_output": "To find the number of passing widgets at 2:00 PM, we need to calculate the total production from both lines up to that time and then apply the failure rate.\n\n**Step 1: Calculate the duration of production for each line.**\n*   **Line A:** Starts at 8:00 AM and runs until 2:00 PM.\n    *   Duration = 2:00 PM - 8:00 AM = 6 hours.\n*   **Line B:** Starts at 10:00 AM and runs until 2:00 PM.\n    *   Duration = 2:00 PM - 10:00 AM = 4 hours.\n\n**Step 2: Calculate the total widgets produced by each line.**\n*   **Line A Production:** $40 \\text{ widgets/hour} \\times 6 \\text{ hours} = 240$ widgets.\n*   **Line B Production:** $65 \\text{ widgets/hour} \\times 4 \\text{ hours} = 260$ widgets.\n\n**Step 3: Calculate the total widgets produced so far.**\n*   Total Widgets = $240 + 260 = 500$ widgets.\n\n**Step 4: Calculate the number of passing widgets.**\n*   15% of the widgets fail inspection.\n*   Therefore, the percentage of passing widgets is $100\\% - 15\\% = 85\\%$.\n*   Passing Widgets = $500 \\times 0.85$.\n*   Calculation: $500 \\times 0.85 = 425$.\n\nFINAL_ANSWER: 425"
+        },
+        {
+          "task_id": "math_system",
+          "category": "math",
+          "passed": true,
+          "score": 1.0,
+          "detail": "X=24, Y=22 (expected X=24, Y=22)",
+          "prompt_tokens": 81,
+          "output_tokens": 335,
+          "raw_output": "Let $x$ be the number of Type X boxes and $y$ be the number of Type Y boxes.\n\n**Step 1: Set up the system of equations.**\nBased on the total count and total weight:\n1.  Total boxes: $x + y = 46$\n2.  Total weight: $7x + 11y = 410$\n\n**Step 2: Solve the system.**\nFrom equation (1), express $x$ in terms of $y$:\n$x = 46 - y$\n\nSubstitute this into equation (2):\n$7(46 - y) + 11y = 410$\n$322 - 7y + 11y = 410$\n$322 + 4y = 410$\n$4y = 410 - 322$\n$4y = 88$\n$y = 22$\n\nNow substitute $y = 22$ back into the expression for $x$:\n$x = 46 - 22$\n$x = 24$\n\n**Step 3: Verify the solution.**\nNumber of boxes: $24 + 22 = 46$ (Correct)\nTotal weight: $24 \\times 7 + 22 \\times 11 = 168 + 242 = 410$ kg (Correct)\n\nFINAL_ANSWER: X=24, Y=22"
+        },
+        {
+          "task_id": "json_extract",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 172,
+          "output_tokens": 104,
+          "raw_output": "{\"order_id\": \"ORD-2026-8841\", \"customer\": \"Elena Rostova\", \"items\": [{\"sku\": \"GPU-FAN-90\", \"qty\": 3, \"unit_price\": 24.5}, {\"sku\": \"NVME-HS-04\", \"qty\": 2, \"unit_price\": 18.0}], \"total_usd\": 109.5, \"expedited\": true}"
+        },
+        {
+          "task_id": "tool_call",
+          "category": "json",
+          "passed": true,
+          "score": 1.0,
+          "detail": "valid JSON, 6/6 fields matched",
+          "prompt_tokens": 166,
+          "output_tokens": 57,
+          "raw_output": "{\"tool\": \"create_incident\", \"arguments\": {\"service\": \"kv-cache-router\", \"region\": \"ap-northeast-1\", \"severity\": \"high\", \"title\": \"Latency spike on TP2 decode\", \"team\": \"inference-core\"}}"
+        },
+        {
+          "task_id": "niah_2500",
+          "category": "long_context",
+          "passed": true,
+          "score": 1.0,
+          "detail": "code=OK, port=OK",
+          "prompt_tokens": 2665,
+          "output_tokens": 26,
+          "raw_output": "(1) AURORA-7492-KESTREL\n(2) 18443"
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "bf16": {
+    "scheme": "bf16",
+    "eval_tokens": 5166,
+    "eval_samples": 10,
+    "ppl": 21.2198,
+    "kl_mean": 0.0,
+    "kl_p95": 0.0,
+    "top1_match_rate": 1.0,
+    "domains": {
+      "json_tool_call": {
+        "tokens": 1090,
+        "ppl": 11.143,
+        "kl_mean": 0.0,
+        "kl_p95": 0.0,
+        "top1_match_rate": 1.0
+      },
+      "math_reasoning": {
+        "tokens": 1280,
+        "ppl": 23.7278,
+        "kl_mean": 0.0,
+        "kl_p95": 0.0,
+        "top1_match_rate": 1.0
+      },
+      "python_code": {
+        "tokens": 1917,
+        "ppl": 5.4877,
+        "kl_mean": 0.0,
+        "kl_p95": 0.0,
+        "top1_match_rate": 1.0
+      },
+      "tech_en": {
+        "tokens": 300,
+        "ppl": 2062.2724,
+        "kl_mean": 0.0,
+        "kl_p95": 0.0,
+        "top1_match_rate": 1.0
+      },
+      "tech_zh": {
+        "tokens": 579,
+        "ppl": 458.0436,
+        "kl_mean": 0.0,
+        "kl_p95": 0.0,
+        "top1_match_rate": 1.0
+      }
+    },
+    "forward_seconds": 298.7,
+    "delta_ppl": 0.0
+  },
+  "bitloom_gold": {
+    "scheme": "bitloom_gold",
+    "eval_tokens": 5166,
+    "eval_samples": 10,
+    "ppl": 21.2242,
+    "kl_mean": 0.453666,
+    "kl_p95": 2.426346,
+    "top1_match_rate": 0.82559,
+    "domains": {
+      "json_tool_call": {
+        "tokens": 1090,
+        "ppl": 11.6544,
+        "kl_mean": 0.323404,
+        "kl_p95": 1.845914,
+        "top1_match_rate": 0.852294
+      },
+      "math_reasoning": {
+        "tokens": 1280,
+        "ppl": 20.7833,
+        "kl_mean": 0.436744,
+        "kl_p95": 2.562279,
+        "top1_match_rate": 0.8375
+      },
+      "python_code": {
+        "tokens": 1917,
+        "ppl": 5.3622,
+        "kl_mean": 0.382901,
+        "kl_p95": 2.278855,
+        "top1_match_rate": 0.876891
+      },
+      "tech_en": {
+        "tokens": 300,
+        "ppl": 3575.2155,
+        "kl_mean": 1.220265,
+        "kl_p95": 4.643003,
+        "top1_match_rate": 0.6
+      },
+      "tech_zh": {
+        "tokens": 579,
+        "ppl": 458.8706,
+        "kl_mean": 0.573395,
+        "kl_p95": 2.06778,
+        "top1_match_rate": 0.696028
+      }
+    },
+    "forward_seconds": 132.96,
+    "delta_ppl": 0.0044
+  },
+  "nvfp4_w4a16": {
+    "scheme": "nvfp4_w4a16",
+    "eval_tokens": 5166,
+    "eval_samples": 10,
+    "ppl": 25.0273,
+    "kl_mean": 0.731487,
+    "kl_p95": 3.674907,
+    "top1_match_rate": 0.780294,
+    "domains": {
+      "json_tool_call": {
+        "tokens": 1090,
+        "ppl": 12.4252,
+        "kl_mean": 0.419405,
+        "kl_p95": 2.196743,
+        "top1_match_rate": 0.844954
+      },
+      "math_reasoning": {
+        "tokens": 1280,
+        "ppl": 23.6455,
+        "kl_mean": 0.681942,
+        "kl_p95": 3.472565,
+        "top1_match_rate": 0.78125
+      },
+      "python_code": {
+        "tokens": 1917,
+        "ppl": 5.5761,
+        "kl_mean": 0.574879,
+        "kl_p95": 3.448603,
+        "top1_match_rate": 0.844027
+      },
+      "tech_en": {
+        "tokens": 300,
+        "ppl": 3662.2419,
+        "kl_mean": 1.309531,
+        "kl_p95": 4.785952,
+        "top1_match_rate": 0.563333
+      },
+      "tech_zh": {
+        "tokens": 579,
+        "ppl": 1154.7587,
+        "kl_mean": 1.647539,
+        "kl_p95": 5.90438,
+        "top1_match_rate": 0.557858
+      }
+    },
+    "forward_seconds": 33.24,
+    "delta_ppl": 3.8075
+  },
+  "nvfp4_w4a4": {
+    "scheme": "nvfp4_w4a4",
+    "eval_tokens": 5166,
+    "eval_samples": 10,
+    "ppl": 27.8663,
+    "kl_mean": 0.913405,
+    "kl_p95": 4.339692,
+    "top1_match_rate": 0.744677,
+    "domains": {
+      "json_tool_call": {
+        "tokens": 1090,
+        "ppl": 15.7524,
+        "kl_mean": 0.714688,
+        "kl_p95": 3.742537,
+        "top1_match_rate": 0.798165
+      },
+      "math_reasoning": {
+        "tokens": 1280,
+        "ppl": 26.7719,
+        "kl_mean": 0.899578,
+        "kl_p95": 4.416866,
+        "top1_match_rate": 0.739844
+      },
+      "python_code": {
+        "tokens": 1917,
+        "ppl": 6.5699,
+        "kl_mean": 0.706257,
+        "kl_p95": 4.143043,
+        "top1_match_rate": 0.811163
+      },
+      "tech_en": {
+        "tokens": 300,
+        "ppl": 5487.8996,
+        "kl_mean": 2.031787,
+        "kl_p95": 6.029182,
+        "top1_match_rate": 0.496667
+      },
+      "tech_zh": {
+        "tokens": 579,
+        "ppl": 689.9171,
+        "kl_mean": 1.424437,
+        "kl_p95": 5.118039,
+        "top1_match_rate": 0.56304
+      }
+    },
+    "forward_seconds": 55.97,
+    "delta_ppl": 6.6465
+  }
+}

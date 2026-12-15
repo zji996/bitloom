@@ -1,0 +1,43 @@
+{
+  "format_version": "0.1",
+  "quant_method": "bitloom",
+  "activation_dtype": "bf16",
+  "online_packing": false,
+  "default_layer_spec": {
+    "primitive": "qat_mxfp4",
+    "logical_bits": 4,
+    "scale_granularity": "group_32",
+    "k_group": 256,
+    "sinq_absorbed": false,
+    "use_hadamard": false
+  },
+  "layer_overrides": {
+    "self_attn": {
+      "primitive": "bitmap_bf16_fp8",
+      "logical_bits": 8,
+      "scale_granularity": "group_32",
+      "k_group": 256,
+      "sinq_absorbed": false,
+      "use_hadamard": false
+    },
+    "lm_head": {
+      "primitive": "bitmap_bf16_fp8",
+      "logical_bits": 16,
+      "scale_granularity": "per_channel",
+      "k_group": 256,
+      "sinq_absorbed": false,
+      "use_hadamard": false
+    }
+  },
+  "super_expert_policy": {
+    "enabled": false,
+    "max_super_experts_per_layer": 0,
+    "quantize_shared_experts": true,
+    "super_expert_primitive": "bitmap_bf16_fp8",
+    "super_expert_indices": {}
+  },
+  "metadata": {
+    "recipe": "deepseek_qat_mxfp4_wxa16",
+    "target_hardware": "Ampere/Ada/Hopper WxA16 zero-loss E2M1+UE8M0 -> BF16 LUT+exp-add"
+  }
+}

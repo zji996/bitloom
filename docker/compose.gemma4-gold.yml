@@ -1,0 +1,351 @@
+# One-command deployment templates for `vllm-bitloom` + Gemma 4 26B-A4B BitLoom Gold/Silver + MTP=2
+# and same-GPU multi-service (TTS `fit` + ASR `fill`) with exact Auto-KV sizing.
+#
+# Quick start (official precompiled image: ghcr.io/zji996/vllm-bitloom:v0.34.0):
+#   Single 32 GB+ GPU (SM89/SM90/SM120, TP=1 + MTP=2 + Auto-KV=fill):
+#     MODEL_DIR=/models/gemma-4-26B-A4B-it-BitLoom-Gold \
+#     ASSISTANT_DIR=/models/gemma-4-26B-A4B-it-assistant-BitLoom-Diamond \
+#       docker compose -f docker/compose.gemma4-gold.yml --profile single-gpu up -d
+#
+#   Dual 20 GB+ GPUs Tensor Parallel (SM86/SM89, TP=2 + MTP=2 + Auto-KV=fill):
+#     MODEL_DIR=/models/gemma-4-26B-A4B-it-BitLoom-Gold \
+#     ASSISTANT_DIR=/models/gemma-4-26B-A4B-it-assistant-BitLoom-Diamond \
+#       docker compose -f docker/compose.gemma4-gold.yml --profile dual-gpu-tp2 up -d
+#
+#   Dual 20 GB+ GPUs Expert Parallel (SM86/SM89, TP=2 + EP=2 + MTP=2 + Auto-KV=fill):
+#     MODEL_DIR=/models/gemma-4-26B-A4B-it-BitLoom-Silver \
+#     ASSISTANT_DIR=/models/gemma-4-26B-A4B-it-assistant-BitLoom-Diamond \
+#       docker compose -f docker/compose.gemma4-gold.yml --profile dual-gpu-ep2 up -d
+#
+#   Same-GPU Multi-Service Speech (TTS `fit` + ASR `fill`, concurrent startup lock):
+#     TTS_MODEL_DIR=/models/tts-bitloom ASR_MODEL_DIR=/models/asr-bitloom \
+#       docker compose -f docker/compose.gemma4-gold.yml --profile cohosted-speech up -d
+
+x-bitloom-common: &bitloom-common
+  image: ${BITLOOM_IMAGE:-ghcr.io/zji996/vllm-bitloom:v0.34.0}
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile.vllm-bitloom
+    args:
+      BASE_IMAGE: ${BASE_IMAGE:-vllm/vllm-openai:v0.34.0}
+      BITLOOM_CUDA_ARCHS: ${BITLOOM_CUDA_ARCHS:-sm_80;sm_86;sm_89;sm_90;sm_120}
+      BITLOOM_STRIP_CSRC: ${BITLOOM_STRIP_CSRC:-1}
+  restart: unless-stopped
+  ipc: host
+  shm_size: "16g"
+
+services:
+  # -------------------------------------------------------------------------
+  # 1. Single 32 GB+ GPU (SM89/SM90/SM120): TP=1 + MTP=2 + Auto-KV=fill
+  # -------------------------------------------------------------------------
+  gemma4-gold-single:
+    <<: *bitloom-common
+    profiles: ["single-gpu"]
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      BITLOOM_PREBUILT_KERNELS_DIR: /opt/bitloom/prebuilt
+      BITLOOM_JIT_CACHE_DIR: /opt/bitloom/prebuilt
+      BITLOOM_HUB: ${BITLOOM_HUB:-auto}
+      HF_HOME: /cache/huggingface
+      MODELSCOPE_CACHE: /cache/modelscope
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+      VLLM_BITLOOM_AUTO_KV: fill
+      VLLM_BITLOOM_AUTO_KV_MARGIN_MIB: ${VLLM_BITLOOM_AUTO_KV_MARGIN_MIB:-512}
+      VLLM_BITLOOM_AUTO_KV_LOCK_DIR: /var/run/bitloom-locks
+    volumes:
+      - ${MODEL_DIR:-/models/gemma-4-26B-A4B-it-BitLoom-Gold}:/models/active:ro
+      - ${ASSISTANT_DIR:-/models/gemma-4-26B-A4B-it-assistant-BitLoom-Diamond}:/models/assistant:ro
+      - bitloom-cache:/cache
+      - bitloom-gpu-locks:/var/run/bitloom-locks
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${GPU_ID:-0}"]
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 24
+    command:
+      - serve
+      - /models/active
+      - --served-model-name
+      - ${SERVED_MODEL_NAME:-gemma-4-26b-a4b-bitloom-gold}
+      - --quantization
+      - bitloom
+      - --tensor-parallel-size
+      - "1"
+      - --max-model-len
+      - "${MAX_MODEL_LEN:-131072}"
+      - --max-num-seqs
+      - "${MAX_NUM_SEQS:-16}"
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - gemma4
+      - --reasoning-parser
+      - gemma4
+      - --speculative-config
+      - '{"method":"mtp","model":"/models/assistant","num_speculative_tokens":2}'
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+
+  # -------------------------------------------------------------------------
+  # 2. Dual 20 GB+ GPUs Tensor Parallel: TP=2 + MTP=2 + Auto-KV=fill
+  # -------------------------------------------------------------------------
+  gemma4-gold-tp2:
+    <<: *bitloom-common
+    profiles: ["dual-gpu-tp2"]
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      BITLOOM_PREBUILT_KERNELS_DIR: /opt/bitloom/prebuilt
+      BITLOOM_JIT_CACHE_DIR: /opt/bitloom/prebuilt
+      BITLOOM_HUB: ${BITLOOM_HUB:-auto}
+      HF_HOME: /cache/huggingface
+      MODELSCOPE_CACHE: /cache/modelscope
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+      VLLM_BITLOOM_AUTO_KV: fill
+      VLLM_BITLOOM_AUTO_KV_MARGIN_MIB: ${VLLM_BITLOOM_AUTO_KV_MARGIN_MIB:-512}
+      VLLM_BITLOOM_AUTO_KV_LOCK_DIR: /var/run/bitloom-locks
+    volumes:
+      - ${MODEL_DIR:-/models/gemma-4-26B-A4B-it-BitLoom-Gold}:/models/active:ro
+      - ${ASSISTANT_DIR:-/models/gemma-4-26B-A4B-it-assistant-BitLoom-Diamond}:/models/assistant:ro
+      - bitloom-cache:/cache
+      - bitloom-gpu-locks:/var/run/bitloom-locks
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${GPU_ID_0:-0}", "${GPU_ID_1:-1}"]
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 24
+    command:
+      - serve
+      - /models/active
+      - --served-model-name
+      - ${SERVED_MODEL_NAME:-gemma-4-26b-a4b-bitloom-gold}
+      - --quantization
+      - bitloom
+      - --tensor-parallel-size
+      - "2"
+      - --max-model-len
+      - "${MAX_MODEL_LEN:-131072}"
+      - --max-num-seqs
+      - "${MAX_NUM_SEQS:-16}"
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - gemma4
+      - --reasoning-parser
+      - gemma4
+      - --speculative-config
+      - '{"method":"mtp","model":"/models/assistant","num_speculative_tokens":2}'
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+
+  # -------------------------------------------------------------------------
+  # 3. Dual 20 GB+ GPUs Expert Parallel: TP=2 + EP=2 + MTP=2 + Auto-KV=fill
+  #    Preserves full MoE intermediate K and yields maximum KV cache capacity.
+  # -------------------------------------------------------------------------
+  gemma4-gold-ep2:
+    <<: *bitloom-common
+    profiles: ["dual-gpu-ep2"]
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      BITLOOM_PREBUILT_KERNELS_DIR: /opt/bitloom/prebuilt
+      BITLOOM_JIT_CACHE_DIR: /opt/bitloom/prebuilt
+      BITLOOM_HUB: ${BITLOOM_HUB:-auto}
+      HF_HOME: /cache/huggingface
+      MODELSCOPE_CACHE: /cache/modelscope
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+      VLLM_BITLOOM_GEMMA4_MOE_EP: "1"
+      BITLOOM_EP_BALANCE_PLAN: ${BITLOOM_EP_BALANCE_PLAN:-}
+      VLLM_BITLOOM_AUTO_KV: fill
+      VLLM_BITLOOM_AUTO_KV_MARGIN_MIB: ${VLLM_BITLOOM_AUTO_KV_MARGIN_MIB:-512}
+      VLLM_BITLOOM_AUTO_KV_LOCK_DIR: /var/run/bitloom-locks
+    volumes:
+      - ${MODEL_DIR:-/models/gemma-4-26B-A4B-it-BitLoom-Gold}:/models/active:ro
+      - ${ASSISTANT_DIR:-/models/gemma-4-26B-A4B-it-assistant-BitLoom-Diamond}:/models/assistant:ro
+      - bitloom-cache:/cache
+      - bitloom-gpu-locks:/var/run/bitloom-locks
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${GPU_ID_0:-0}", "${GPU_ID_1:-1}"]
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 24
+    command:
+      - serve
+      - /models/active
+      - --served-model-name
+      - ${SERVED_MODEL_NAME:-gemma-4-26b-a4b-bitloom-gold}
+      - --quantization
+      - bitloom
+      - --tensor-parallel-size
+      - "2"
+      - --enable-expert-parallel
+      - --max-model-len
+      - "${MAX_MODEL_LEN:-131072}"
+      - --max-num-seqs
+      - "${MAX_NUM_SEQS:-16}"
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - gemma4
+      - --reasoning-parser
+      - gemma4
+      - --speculative-config
+      - '{"method":"mtp","model":"/models/assistant","num_speculative_tokens":2}'
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+
+  # -------------------------------------------------------------------------
+  # 4. Same-GPU Multi-Service Co-hosting: TTS (`fit`) + ASR (`fill`)
+  #    Both containers share `bitloom-gpu-locks` so concurrent `compose up -d`
+  #    serializes cleanly by physical GPU UUID without manual VRAM fractions.
+  # -------------------------------------------------------------------------
+  bitloom-tts:
+    <<: *bitloom-common
+    profiles: ["cohosted-speech"]
+    ports:
+      - "${TTS_PORT:-8001}:8000"
+    environment:
+      BITLOOM_PREBUILT_KERNELS_DIR: /opt/bitloom/prebuilt
+      BITLOOM_JIT_CACHE_DIR: /opt/bitloom/prebuilt
+      BITLOOM_HUB: ${BITLOOM_HUB:-auto}
+      HF_HOME: /cache/huggingface
+      MODELSCOPE_CACHE: /cache/modelscope
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+      VLLM_BITLOOM_AUTO_KV: fit
+      VLLM_BITLOOM_AUTO_KV_MARGIN_MIB: ${VLLM_BITLOOM_AUTO_KV_MARGIN_MIB:-512}
+      VLLM_BITLOOM_AUTO_KV_LOCK_DIR: /var/run/bitloom-locks
+    volumes:
+      - ${TTS_MODEL_DIR:-/models/tts-bitloom}:/models/tts:ro
+      - bitloom-cache:/cache
+      - bitloom-gpu-locks:/var/run/bitloom-locks
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${SPEECH_GPU_ID:-0}"]
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 24
+    command:
+      - serve
+      - /models/tts
+      - --served-model-name
+      - ${TTS_MODEL_NAME:-bitloom-tts}
+      - --quantization
+      - bitloom
+      - --max-model-len
+      - "${TTS_MAX_MODEL_LEN:-2048}"
+      - --max-num-seqs
+      - "${TTS_MAX_NUM_SEQS:-4}"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+
+  bitloom-asr:
+    <<: *bitloom-common
+    profiles: ["cohosted-speech"]
+    depends_on:
+      bitloom-tts:
+        condition: service_healthy
+    ports:
+      - "${ASR_PORT:-8002}:8000"
+    environment:
+      BITLOOM_PREBUILT_KERNELS_DIR: /opt/bitloom/prebuilt
+      BITLOOM_JIT_CACHE_DIR: /opt/bitloom/prebuilt
+      BITLOOM_HUB: ${BITLOOM_HUB:-auto}
+      HF_HOME: /cache/huggingface
+      MODELSCOPE_CACHE: /cache/modelscope
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+      VLLM_BITLOOM_AUTO_KV: fill
+      VLLM_BITLOOM_AUTO_KV_MARGIN_MIB: ${VLLM_BITLOOM_AUTO_KV_MARGIN_MIB:-512}
+      VLLM_BITLOOM_AUTO_KV_LOCK_DIR: /var/run/bitloom-locks
+    volumes:
+      - ${ASR_MODEL_DIR:-/models/asr-bitloom}:/models/asr:ro
+      - bitloom-cache:/cache
+      - bitloom-gpu-locks:/var/run/bitloom-locks
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${SPEECH_GPU_ID:-0}"]
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 24
+    command:
+      - serve
+      - /models/asr
+      - --served-model-name
+      - ${ASR_MODEL_NAME:-bitloom-asr}
+      - --quantization
+      - bitloom
+      - --max-model-len
+      - "${ASR_MAX_MODEL_LEN:-32768}"
+      - --max-num-seqs
+      - "${ASR_MAX_NUM_SEQS:-16}"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+
+volumes:
+  bitloom-cache:
+  bitloom-gpu-locks:

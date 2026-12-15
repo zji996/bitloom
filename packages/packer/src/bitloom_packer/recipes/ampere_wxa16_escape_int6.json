@@ -1,0 +1,45 @@
+{
+  "format_version": "0.1",
+  "quant_method": "bitloom",
+  "activation_dtype": "bf16",
+  "online_packing": false,
+  "default_layer_spec": {
+    "primitive": "escape_int6",
+    "logical_bits": 7,
+    "scale_granularity": "per_channel",
+    "k_group": 256,
+    "sinq_absorbed": true,
+    "use_hadamard": false,
+    "escape_value_bits": 8
+  },
+  "layer_overrides": {
+    "lm_head": {
+      "primitive": "bitmap_bf16_fp8",
+      "logical_bits": 16,
+      "scale_granularity": "per_channel",
+      "k_group": 256,
+      "sinq_absorbed": false,
+      "use_hadamard": false
+    },
+    "model.embed_tokens": {
+      "primitive": "bitmap_bf16_fp8",
+      "logical_bits": 16,
+      "scale_granularity": "per_channel",
+      "k_group": 256,
+      "sinq_absorbed": false,
+      "use_hadamard": false
+    }
+  },
+  "super_expert_policy": {
+    "enabled": false,
+    "max_super_experts_per_layer": 0,
+    "quantize_shared_experts": true,
+    "super_expert_primitive": "bitmap_bf16_fp8",
+    "super_expert_indices": {}
+  },
+  "metadata": {
+    "recipe": "ampere_wxa16_escape_int6",
+    "target_hardware": "2x RTX 3080 20GB (SM86, unlocked BF16)",
+    "target_escape_rate": 0.18
+  }
+}

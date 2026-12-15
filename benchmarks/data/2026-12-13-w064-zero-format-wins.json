@@ -1,0 +1,634 @@
+{
+  "mode": "real_qwen35_4b_and_rtx3080_cuda",
+  "date": "2026-12-13",
+  "lutfree_isomorphism": {
+    "total_codes": 64,
+    "fp8_exact_matches": 64,
+    "bf16_exact_matches": 64,
+    "ptx_f32_exact_matches": 64,
+    "all_exact": true
+  },
+  "qwen35_4b": {
+    "model": "<SMR_MODELS_ROOT>/Qwen3.5-4B",
+    "model_class": "Qwen3_5ForCausalLM",
+    "device": "cuda:0",
+    "gpu_name": "NVIDIA GeForce RTX 3080",
+    "escape_target": 0.18,
+    "total_model_params": 4205751296,
+    "quantized_params": 3569090560,
+    "quantized_layers": 248,
+    "skipped_linear_layers": 1,
+    "eval_tokens": 4821,
+    "eval_samples": 10,
+    "results": [
+      {
+        "scheme": "bf16_teacher",
+        "ppl": 4.37,
+        "delta_ppl": 0.0,
+        "kl_mean": 0.0,
+        "kl_p95": 0.0,
+        "top1_match_rate": 1.0,
+        "avg_sqnr_db": null,
+        "min_layer_sqnr_db": null,
+        "mean_p99_abs_err": 0.0,
+        "physical_bpw": 16.0,
+        "actual_escape_rate": 0.0,
+        "total_escapes": 0,
+        "quant_time_s": 0.0
+      },
+      {
+        "scheme": "legacy_uniform_t0.18",
+        "ppl": 4.4119,
+        "delta_ppl": 0.0419,
+        "kl_mean": 0.016248,
+        "kl_p95": 0.051331,
+        "top1_match_rate": 0.96204,
+        "avg_sqnr_db": 25.7347,
+        "min_layer_sqnr_db": 25.4591,
+        "mean_p99_abs_err": 0.001594,
+        "physical_bpw": 5.2151,
+        "actual_escape_rate": 0.179999,
+        "total_escapes": 642431048,
+        "quant_time_s": 7.869
+      },
+      {
+        "scheme": "group_b_closed_form_s_t0.18",
+        "ppl": 4.4229,
+        "delta_ppl": 0.0529,
+        "kl_mean": 0.0165,
+        "kl_p95": 0.052397,
+        "top1_match_rate": 0.96038,
+        "avg_sqnr_db": 25.7465,
+        "min_layer_sqnr_db": 25.4715,
+        "mean_p99_abs_err": 0.001593,
+        "physical_bpw": 5.2151,
+        "actual_escape_rate": 0.179999,
+        "total_escapes": 642431048,
+        "quant_time_s": 9.218
+      },
+      {
+        "scheme": "w064_rd_waterfill_t0.18",
+        "ppl": 4.395,
+        "delta_ppl": 0.025,
+        "kl_mean": 0.017718,
+        "kl_p95": 0.053759,
+        "top1_match_rate": 0.95914,
+        "avg_sqnr_db": 25.9023,
+        "min_layer_sqnr_db": 25.7323,
+        "mean_p99_abs_err": 0.001459,
+        "physical_bpw": 5.2152,
+        "actual_escape_rate": 0.18,
+        "total_escapes": 642435871,
+        "quant_time_s": 39.356
+      }
+    ]
+  },
+  "cuda_lutfree": {
+    "gpu_name": "NVIDIA GeForce RTX 3080",
+    "gate2_verdict": "NO-GO_KEEP_SMEM_SLUT64_ON_HOT_KERNELS",
+    "exact_bit_parity": {
+      "linear_4096x4096_M1": true,
+      "linear_4096x4096_M4": true,
+      "linear_4096x4096_M8": true,
+      "linear_4096x4096_M16": true,
+      "linear_4096x4096_M64": true,
+      "linear_14336x4096_M1": true,
+      "linear_14336x4096_M4": true,
+      "linear_14336x4096_M8": true,
+      "linear_14336x4096_M16": true,
+      "linear_14336x4096_M64": true,
+      "moe_w13_M1": true,
+      "moe_w2_M1": true,
+      "moe_w13_M3": true,
+      "moe_w2_M3": true,
+      "moe_w13_M8": true,
+      "moe_w2_M8": true,
+      "moe_w13_M24": true,
+      "moe_w2_M24": true
+    },
+    "all_exact_bit_parity": true,
+    "linear": [
+      {
+        "shape": "4096x4096",
+        "m": 1,
+        "bpw": 5.2129,
+        "before_us": 30.72,
+        "after_us": 33.79,
+        "delta_pct": 9.99,
+        "speedup": 0.9091,
+        "before_bw_gbs": 356.4,
+        "after_bw_gbs": 324.02
+      },
+      {
+        "shape": "4096x4096",
+        "m": 4,
+        "bpw": 5.2129,
+        "before_us": 38.91,
+        "after_us": 40.96,
+        "delta_pct": 5.27,
+        "speedup": 0.95,
+        "before_bw_gbs": 282.65,
+        "after_bw_gbs": 268.5
+      },
+      {
+        "shape": "4096x4096",
+        "m": 8,
+        "bpw": 5.2129,
+        "before_us": 38.91,
+        "after_us": 40.96,
+        "delta_pct": 5.27,
+        "speedup": 0.95,
+        "before_bw_gbs": 284.33,
+        "after_bw_gbs": 270.1
+      },
+      {
+        "shape": "4096x4096",
+        "m": 16,
+        "bpw": 5.2129,
+        "before_us": 43.01,
+        "after_us": 46.08,
+        "delta_pct": 7.14,
+        "speedup": 0.9334,
+        "before_bw_gbs": 260.27,
+        "after_bw_gbs": 242.93
+      },
+      {
+        "shape": "4096x4096",
+        "m": 64,
+        "bpw": 5.2129,
+        "before_us": 71.68,
+        "after_us": 74.75,
+        "delta_pct": 4.28,
+        "speedup": 0.9589,
+        "before_bw_gbs": 167.14,
+        "after_bw_gbs": 160.28
+      },
+      {
+        "shape": "14336x4096",
+        "m": 1,
+        "bpw": 5.2126,
+        "before_us": 93.18,
+        "after_us": 103.42,
+        "delta_pct": 10.99,
+        "speedup": 0.901,
+        "before_bw_gbs": 411.01,
+        "after_bw_gbs": 370.31
+      },
+      {
+        "shape": "14336x4096",
+        "m": 4,
+        "bpw": 5.2126,
+        "before_us": 92.16,
+        "after_us": 113.66,
+        "delta_pct": 23.33,
+        "speedup": 0.8108,
+        "before_bw_gbs": 416.76,
+        "after_bw_gbs": 337.92
+      },
+      {
+        "shape": "14336x4096",
+        "m": 8,
+        "bpw": 5.2126,
+        "before_us": 91.14,
+        "after_us": 112.64,
+        "delta_pct": 23.59,
+        "speedup": 0.8091,
+        "before_bw_gbs": 423.04,
+        "after_bw_gbs": 342.29
+      },
+      {
+        "shape": "14336x4096",
+        "m": 16,
+        "bpw": 5.2126,
+        "before_us": 133.12,
+        "after_us": 137.22,
+        "delta_pct": 3.08,
+        "speedup": 0.9701,
+        "before_bw_gbs": 291.85,
+        "after_bw_gbs": 283.13
+      },
+      {
+        "shape": "14336x4096",
+        "m": 64,
+        "bpw": 5.2126,
+        "before_us": 197.63,
+        "after_us": 233.47,
+        "delta_pct": 18.13,
+        "speedup": 0.8465,
+        "before_bw_gbs": 205.54,
+        "after_bw_gbs": 173.98
+      }
+    ],
+    "gemma4_moe": [
+      {
+        "m": 1,
+        "p": 8,
+        "uniq_experts": 8,
+        "before_w13_us": 36.86,
+        "after_w13_us": 35.84,
+        "before_w2_us": 28.67,
+        "after_w2_us": 30.72,
+        "before_total_us": 65.53,
+        "after_total_us": 66.56,
+        "delta_pct": 1.57,
+        "before_bw_gbs": 268.69,
+        "after_bw_gbs": 264.53
+      },
+      {
+        "m": 3,
+        "p": 24,
+        "uniq_experts": 22,
+        "before_w13_us": 78.85,
+        "after_w13_us": 84.99,
+        "before_w2_us": 51.2,
+        "after_w2_us": 58.37,
+        "before_total_us": 130.05,
+        "after_total_us": 143.36,
+        "delta_pct": 10.23,
+        "before_bw_gbs": 372.53,
+        "after_bw_gbs": 337.94
+      },
+      {
+        "m": 8,
+        "p": 64,
+        "uniq_experts": 49,
+        "before_w13_us": 157.7,
+        "after_w13_us": 171.01,
+        "before_w2_us": 92.16,
+        "after_w2_us": 107.52,
+        "before_total_us": 249.86,
+        "after_total_us": 278.53,
+        "delta_pct": 11.47,
+        "before_bw_gbs": 432.42,
+        "after_bw_gbs": 387.91
+      },
+      {
+        "m": 24,
+        "p": 192,
+        "uniq_experts": 96,
+        "before_w13_us": 293.89,
+        "after_w13_us": 324.61,
+        "before_w2_us": 180.22,
+        "after_w2_us": 209.92,
+        "before_total_us": 474.11,
+        "after_total_us": 534.53,
+        "delta_pct": 12.74,
+        "before_bw_gbs": 448.36,
+        "after_bw_gbs": 397.68
+      }
+    ],
+    "ptxas_audit": {
+      "sm_120": {
+        "num_kernels_before": 220,
+        "num_kernels_after": 220,
+        "max_regs_before": 255,
+        "max_regs_after": 255,
+        "max_smem_before": 19712,
+        "max_smem_after": 19712,
+        "max_cmem_before": 0,
+        "max_cmem_after": 0,
+        "spill_stores_before": 1020,
+        "spill_loads_before": 900,
+        "spill_stores_after": 1020,
+        "spill_loads_after": 900,
+        "zero_spill_after": false,
+        "kernels_with_smem_drop": 117,
+        "min_reg_delta": -4,
+        "max_reg_delta": 12,
+        "min_smem_delta": -256,
+        "changed_samples": [
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi4ELi1ELi28ELi3ELb0ELb0ELb1EEEvPK13__nv_b",
+            "regs_before": 134,
+            "regs_after": 140,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi3ELi1ELi28ELi4ELb0ELb0ELb0EEEvPK13__nv_b",
+            "regs_before": 116,
+            "regs_after": 127,
+            "smem_before": 5632,
+            "smem_after": 5376,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi1ELi4ELi28ELi4ELb0ELb0ELb1EEEvPK13__nv_b",
+            "regs_before": 120,
+            "regs_after": 124,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi2ELi2ELi28ELi4ELb0ELb0ELb0EEEvPK13__nv_b",
+            "regs_before": 114,
+            "regs_after": 120,
+            "smem_before": 7424,
+            "smem_after": 7168,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi4ELi3ELi28ELi4ELb0ELb0ELb0ELb1EEEvPK13_",
+            "regs_before": 119,
+            "regs_after": 126,
+            "smem_before": 7424,
+            "smem_after": 7168,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi2ELi1ELi3ELi28ELi6ELb0ELb0ELb0ELb0EEEvPK13_",
+            "regs_before": 126,
+            "regs_after": 136,
+            "smem_before": 2096,
+            "smem_after": 1840,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi2ELi3ELi28ELi6ELb0ELb0ELb0ELb0EEEvPK13_",
+            "regs_before": 120,
+            "regs_after": 126,
+            "smem_before": 2048,
+            "smem_after": 1792,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi2ELi3ELi28ELi6ELb0ELb0ELb1ELb0EEEvPK13_",
+            "regs_before": 120,
+            "regs_after": 126,
+            "smem_before": 2048,
+            "smem_after": 1792,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi4ELi1ELi28ELi4ELb0ELi6ELb1ELi1EEEvPK13__nv",
+            "regs_before": 126,
+            "regs_after": 126,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi3ELi1ELi28ELi4ELb0ELi6ELb0ELi1EEEvPK13__nv",
+            "regs_before": 130,
+            "regs_after": 138,
+            "smem_before": 5632,
+            "smem_after": 5376,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi2ELi2ELi28ELi2ELb0ELi6ELb1ELi4EEEvPK13__nv",
+            "regs_before": 187,
+            "regs_after": 191,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi1ELi4ELi28ELi4ELb0ELi6ELb1ELi1EEEvPK13__nv",
+            "regs_before": 114,
+            "regs_after": 116,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          }
+        ]
+      },
+      "sm_86": {
+        "num_kernels_before": 220,
+        "num_kernels_after": 220,
+        "max_regs_before": 204,
+        "max_regs_after": 204,
+        "max_smem_before": 19712,
+        "max_smem_after": 19712,
+        "max_cmem_before": 473,
+        "max_cmem_after": 473,
+        "spill_stores_before": 0,
+        "spill_loads_before": 0,
+        "spill_stores_after": 0,
+        "spill_loads_after": 0,
+        "zero_spill_after": true,
+        "kernels_with_smem_drop": 117,
+        "min_reg_delta": -10,
+        "max_reg_delta": 16,
+        "min_smem_delta": -256,
+        "changed_samples": [
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi4ELi1ELi28ELi3ELb0ELb0ELb1EEEvPK13__nv_b",
+            "regs_before": 112,
+            "regs_after": 108,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi3ELi1ELi28ELi4ELb0ELb0ELb0EEEvPK13__nv_b",
+            "regs_before": 100,
+            "regs_after": 96,
+            "smem_before": 5632,
+            "smem_after": 5376,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi1ELi4ELi28ELi4ELb0ELb0ELb1EEEvPK13__nv_b",
+            "regs_before": 106,
+            "regs_after": 102,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi2ELi2ELi28ELi4ELb0ELb0ELb0EEEvPK13__nv_b",
+            "regs_before": 102,
+            "regs_after": 104,
+            "smem_before": 7424,
+            "smem_after": 7168,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi4ELi3ELi28ELi4ELb0ELb0ELb0ELb1EEEvPK13_",
+            "regs_before": 115,
+            "regs_after": 125,
+            "smem_before": 7424,
+            "smem_after": 7168,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi2ELi1ELi3ELi28ELi6ELb0ELb0ELb0ELb0EEEvPK13_",
+            "regs_before": 108,
+            "regs_after": 124,
+            "smem_before": 2096,
+            "smem_after": 1840,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi2ELi3ELi28ELi6ELb0ELb0ELb0ELb0EEEvPK13_",
+            "regs_before": 111,
+            "regs_after": 124,
+            "smem_before": 2048,
+            "smem_after": 1792,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi2ELi3ELi28ELi6ELb0ELb0ELb1ELb0EEEvPK13_",
+            "regs_before": 110,
+            "regs_after": 125,
+            "smem_before": 2048,
+            "smem_after": 1792,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi4ELi1ELi28ELi4ELb0ELi6ELb1ELi1EEEvPK13__nv",
+            "regs_before": 108,
+            "regs_after": 106,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi3ELi1ELi28ELi4ELb0ELi6ELb0ELi1EEEvPK13__nv",
+            "regs_before": 96,
+            "regs_after": 94,
+            "smem_before": 5632,
+            "smem_after": 5376,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi2ELi2ELi28ELi2ELb0ELi6ELb1ELi4EEEvPK13__nv",
+            "regs_before": 152,
+            "regs_after": 158,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi1ELi4ELi28ELi4ELb0ELi6ELb1ELi1EEEvPK13__nv",
+            "regs_before": 98,
+            "regs_after": 104,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          }
+        ]
+      },
+      "sm_89": {
+        "num_kernels_before": 220,
+        "num_kernels_after": 220,
+        "max_regs_before": 204,
+        "max_regs_after": 204,
+        "max_smem_before": 19712,
+        "max_smem_after": 19712,
+        "max_cmem_before": 473,
+        "max_cmem_after": 473,
+        "spill_stores_before": 0,
+        "spill_loads_before": 0,
+        "spill_stores_after": 0,
+        "spill_loads_after": 0,
+        "zero_spill_after": true,
+        "kernels_with_smem_drop": 117,
+        "min_reg_delta": -5,
+        "max_reg_delta": 16,
+        "min_smem_delta": -256,
+        "changed_samples": [
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi4ELi1ELi28ELi3ELb0ELb0ELb1EEEvPK13__nv_b",
+            "regs_before": 112,
+            "regs_after": 108,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi3ELi1ELi28ELi4ELb0ELb0ELb0EEEvPK13__nv_b",
+            "regs_before": 100,
+            "regs_after": 96,
+            "smem_before": 5632,
+            "smem_after": 5376,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi1ELi4ELi28ELi4ELb0ELb0ELb1EEEvPK13__nv_b",
+            "regs_before": 106,
+            "regs_after": 102,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom40escape_int6_moe_p32_fused_tc_esc6_kernelILi2ELi2ELi28ELi4ELb0ELb0ELb0EEEvPK13__nv_b",
+            "regs_before": 102,
+            "regs_after": 104,
+            "smem_before": 7424,
+            "smem_after": 7168,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi4ELi3ELi28ELi4ELb0ELb0ELb0ELb1EEEvPK13_",
+            "regs_before": 115,
+            "regs_after": 125,
+            "smem_before": 7424,
+            "smem_after": 7168,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi2ELi1ELi3ELi28ELi6ELb0ELb0ELb0ELb0EEEvPK13_",
+            "regs_before": 108,
+            "regs_after": 124,
+            "smem_before": 2096,
+            "smem_after": 1840,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi2ELi3ELi28ELi6ELb0ELb0ELb0ELb0EEEvPK13_",
+            "regs_before": 111,
+            "regs_after": 124,
+            "smem_before": 2048,
+            "smem_after": 1792,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom37escape_int6_moe_p32_fused_cp16_kernelILi1ELi2ELi3ELi28ELi6ELb0ELb0ELb1ELb0EEEvPK13_",
+            "regs_before": 110,
+            "regs_after": 125,
+            "smem_before": 2048,
+            "smem_after": 1792,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi4ELi1ELi28ELi4ELb0ELi6ELb1ELi1EEEvPK13__nv",
+            "regs_before": 108,
+            "regs_after": 106,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi3ELi1ELi28ELi4ELb0ELi6ELb0ELi1EEEvPK13__nv",
+            "regs_before": 96,
+            "regs_after": 94,
+            "smem_before": 5632,
+            "smem_after": 5376,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi2ELi2ELi28ELi2ELb0ELi6ELb1ELi4EEEvPK13__nv",
+            "regs_before": 152,
+            "regs_after": 158,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          },
+          {
+            "symbol_short": "_ZN7bitloom38escape_int6_moe_grouped_tc_k256_kernelILi1ELi4ELi28ELi4ELb0ELi6ELb1ELi1EEEvPK13__nv",
+            "regs_before": 98,
+            "regs_after": 104,
+            "smem_before": 14592,
+            "smem_after": 14336,
+            "spill_after": 0
+          }
+        ]
+      }
+    }
+  }
+}

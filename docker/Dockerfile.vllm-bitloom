@@ -1,0 +1,152 @@
+# Thin multi-stage image for `vllm-bitloom` (Open-Core dual-tier layout):
+#   Open-Core note: The public Apache-2.0 repository omits proprietary CUDA/PTX
+#   kernel sources (`packages/kernels/csrc/`). Community and production users
+#   deploying from the public repository should pull the official precompiled
+#   runtime image (`bitloom/vllm-bitloom:v0.34.0`, zero `nvcc` at boot) or mount
+#   prebuilt multi-SM `.so` fatbins via `BITLOOM_PREBUILT_KERNELS_DIR`. Building
+#   the `builder` or `dev` stages from scratch requires a source checkout that
+#   includes `packages/kernels/csrc/`.
+#
+#   Stage 1 (builder): compiles all 7 BitLoom CUDA extensions as multi-SM fatbins
+#                      (`escape_int6`, `bitmap_bf16`, `bitmap_fp8`, `afp8_prefill`,
+#                      `qat_mxfp4`, `lut5_sel`, `lut4_silver`) and exports a relocatable `manifest.json`.
+#   Stage 2 (runtime-base): installs pure-Python BitLoom wheels (zero `csrc/` in any OCI layer),
+#                      asserts `vllm==0.34.0`, applies the 11-file pure-Python `vllm-bitloom`
+#                      surgical overlay, and copies only the precompiled `.so` fatbins from `builder`.
+#   Stage 3 (dev, optional `--target dev` or `--build-arg BITLOOM_STRIP_CSRC=0`):
+#                      adds `packages/kernels/csrc` under `/opt/bitloom/csrc` for local kernel dev.
+#   Stage 4 (runtime, DEFAULT final stage): selects `runtime-csrc-${BITLOOM_STRIP_CSRC}` so
+#                      default builds (`BITLOOM_STRIP_CSRC=1`) ship 0 bytes of `csrc/`.
+
+ARG BASE_IMAGE=vllm/vllm-openai:v0.34.0
+ARG BITLOOM_STRIP_CSRC="1"
+
+# ---------------------------------------------------------------------------
+# Stage 1: Multi-SM CUDA fatbin precompiler (zero vLLM C++ rebuild)
+# ---------------------------------------------------------------------------
+FROM ${BASE_IMAGE} AS builder
+
+ARG BITLOOM_CUDA_ARCHS="sm_80;sm_86;sm_89;sm_90;sm_120"
+ARG BITLOOM_PREBUILT_DIR="/opt/bitloom/prebuilt"
+ARG MAX_JOBS="4"
+ARG INSTALL_PIP_NVCC="0"
+
+ENV MAX_JOBS="${MAX_JOBS}" \
+    PIP_NO_CACHE_DIR="1" \
+    BITLOOM_CUDA_ARCHS="${BITLOOM_CUDA_ARCHS}" \
+    BITLOOM_PREBUILT_KERNELS_DIR="${BITLOOM_PREBUILT_DIR}" \
+    BITLOOM_JIT_CACHE_DIR="${BITLOOM_PREBUILT_DIR}"
+
+WORKDIR /build/bitloom
+
+# Ensure ninja is available for torch.utils.cpp_extension (and optional pip nvcc when base lacks nvcc).
+RUN python3 -m pip install --no-cache-dir ninja hatchling && \
+    if [ "${INSTALL_PIP_NVCC}" = "1" ]; then \
+      CUDA_MAJOR="$(python3 -c 'import torch; print((torch.version.cuda or "12").split(".")[0])')" && \
+      if [ "${CUDA_MAJOR}" = "13" ]; then \
+        python3 -m pip install --no-cache-dir nvidia-cuda-nvcc-cu13; \
+      else \
+        python3 -m pip install --no-cache-dir "nvidia-cuda-nvcc-cu${CUDA_MAJOR}" "nvidia-cuda-runtime-cu${CUDA_MAJOR}"; \
+      fi; \
+    fi
+
+COPY pyproject.toml README.md LICENSE ./
+COPY packages ./packages
+COPY scripts/build_fatbin_cache.py ./scripts/build_fatbin_cache.py
+
+# Build pure-Python wheels (which exclude proprietary `csrc/` sources) for Stage 2,
+# and install those exact wheels into `builder` without touching vLLM's pinned PyTorch/CUDA stack.
+RUN python3 -m pip wheel --no-cache-dir --no-build-isolation --no-deps \
+      -w /opt/bitloom/wheels \
+      ./packages/core \
+      ./packages/packer \
+      ./packages/kernels \
+      ./packages/vllm-plugin && \
+    python3 -m pip install --no-cache-dir --no-build-isolation --no-deps \
+      /opt/bitloom/wheels/*.whl
+
+# Precompile all 7 CUDA extensions as multi-SM fatbins and strip `.o`/ninja intermediates.
+# Fail fast with a clear Open-Core message when built from a public checkout lacking `csrc/`.
+RUN if [ ! -d packages/kernels/csrc ]; then \
+      echo "ERROR: packages/kernels/csrc/ is absent (Open-Core public checkout)." >&2; \
+      echo "Pull the official precompiled runtime image (bitloom/vllm-bitloom:v0.34.0) or build from a source checkout containing packages/kernels/csrc/." >&2; \
+      exit 1; \
+    fi && \
+    BITLOOM_CSRC_DIR="/build/bitloom/packages/kernels/csrc" \
+    python3 scripts/build_fatbin_cache.py \
+      --archs "${BITLOOM_CUDA_ARCHS}" \
+      --cache-dir "${BITLOOM_PREBUILT_DIR}" \
+      --clean-intermediates
+
+# ---------------------------------------------------------------------------
+# Stage 2: Thin Open-Core Runtime Base (zero nvcc at startup, zero csrc/ layers)
+# ---------------------------------------------------------------------------
+FROM ${BASE_IMAGE} AS runtime-base
+
+ARG BITLOOM_PREBUILT_DIR="/opt/bitloom/prebuilt"
+ARG EXPECTED_VLLM_VERSION="0.34.0"
+
+LABEL org.opencontainers.image.title="vllm-bitloom" \
+      org.opencontainers.image.description="Thin BitLoom WxA16 + A-FP8 runtime on top of upstream vLLM 0.34.0 with precompiled multi-SM fatbins" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+ENV BITLOOM_PREBUILT_KERNELS_DIR="${BITLOOM_PREBUILT_DIR}" \
+    BITLOOM_JIT_CACHE_DIR="${BITLOOM_PREBUILT_DIR}" \
+    BITLOOM_EXPECTED_VLLM_VERSION="${EXPECTED_VLLM_VERSION}" \
+    BITLOOM_VERIFY_OVERLAY_ON_START="1" \
+    PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True" \
+    PIP_NO_CACHE_DIR="1"
+
+WORKDIR /opt/bitloom
+
+# Install ONLY the 4 prebuilt pure-Python wheels from `builder` (zero `csrc/` files ever
+# touch any OCI layer of the Open-Core `runtime` image, and zero network access needed).
+COPY --from=builder /opt/bitloom/wheels /tmp/bitloom-wheels
+RUN python3 -m pip install --no-cache-dir --no-build-isolation --no-deps /tmp/bitloom-wheels/*.whl && \
+    rm -rf /tmp/bitloom-wheels
+
+# Apply and cryptographically verify the 11-file pure-Python `vllm-bitloom` surgical overlay
+# with strict vLLM version assertion (zero C++/CUDA rebuild, zero private remotes).
+COPY docker/apply_vllm_bitloom_overlay.py /opt/bitloom/overlay/apply_vllm_bitloom_overlay.py
+COPY docker/patches/vllm-bitloom-v0.34.0.patch /opt/bitloom/overlay/patches/vllm-bitloom-v0.34.0.patch
+COPY docker/patches/vllm-bitloom-manifest.json /opt/bitloom/overlay/patches/vllm-bitloom-manifest.json
+RUN python3 /opt/bitloom/overlay/apply_vllm_bitloom_overlay.py \
+      --expected-version "${EXPECTED_VLLM_VERSION}" \
+      --apply \
+      --verify
+
+# Copy ONLY precompiled multi-SM `.so` fatbins + `manifest.json` from builder.
+COPY --from=builder ${BITLOOM_PREBUILT_DIR} ${BITLOOM_PREBUILT_DIR}
+
+COPY docker/entrypoint.sh /opt/bitloom/entrypoint.sh
+RUN chmod +x /opt/bitloom/entrypoint.sh && \
+    mkdir -p /var/run/bitloom-locks
+
+EXPOSE 8000
+ENTRYPOINT ["/opt/bitloom/entrypoint.sh"]
+CMD ["serve", "--help"]
+
+# ---------------------------------------------------------------------------
+# Optional Stage 3 (dev): includes CUDA `csrc/` sources for local kernel dev
+#   Requires a source checkout containing `packages/kernels/csrc/` (not present
+#   in the public Open-Core export).
+#   Build with:
+#     docker build --target dev -f docker/Dockerfile.vllm-bitloom .
+#   or:
+#     docker build --build-arg BITLOOM_STRIP_CSRC=0 -f docker/Dockerfile.vllm-bitloom .
+# ---------------------------------------------------------------------------
+FROM runtime-base AS runtime-csrc-0
+ENV BITLOOM_CSRC_DIR="/opt/bitloom/csrc"
+COPY packages/kernels/csrc /opt/bitloom/csrc
+
+FROM runtime-csrc-0 AS dev
+
+# ---------------------------------------------------------------------------
+# Default Final Stage (runtime): pure Open-Core runtime (`BITLOOM_STRIP_CSRC=1`)
+#   When built with default args (no `--target`), Docker terminates here and
+#   BuildKit skips `runtime-csrc-0`/`dev` completely so 0 bytes of `csrc/` ever
+#   enter the final image or its OCI history.
+# ---------------------------------------------------------------------------
+FROM runtime-base AS runtime-csrc-1
+
+FROM runtime-csrc-${BITLOOM_STRIP_CSRC} AS runtime

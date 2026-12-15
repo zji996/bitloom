@@ -1,0 +1,814 @@
+{
+  "date": "2026-12-12",
+  "task_id": "W053",
+  "title": "Ada Lovelace (SM89) Parity Adaptation, Real nvcc/ptxas sm_89 Audit & Calibrated Roofline Simulation",
+  "evidence_classification": {
+    "empirical_measured": [
+      "Real nvcc -gencode=arch=compute_89,code=sm_89 --ptxas-options=-v compilation of all 5 CUDA extensions (CUDA 13.2 V13.2.86)",
+      "Real nvcc --ptx -arch=sm_89 PTX instruction audit (880 FP8 MMA m16n8k32, 0 emu refs, 0 SM120-only ops, 3426 pure-ALU esc6->FP8 bit constructions)",
+      "Real SM86 (RTX 3080) live GPU parity & CUDAGraph regression (50/50 PASS across all 5 modified extensions)",
+      "Real SM86 (W052) and SM120 (W047) anchor measurements used for Roofline calibration"
+    ],
+    "simulated_predicted": [
+      "Pure-CPU Ada SM89 (80/128/142 SM) capability probe & continuous sm_count Split-K grid simulation",
+      "Calibrated Gemma 4 26B-A4B (MTP=2) Roofline throughput & M=128 Prefill predictions (not executed on physical Ada silicon)"
+    ]
+  },
+  "empirical_sm89_compile_and_ptx_audit": {
+    "compiler": "CUDA 13.2 (V13.2.86)",
+    "target": "compute_89 / sm_89",
+    "total_kernels": 368,
+    "total_spilling_kernels": 0,
+    "total_warnings_or_errors": 0,
+    "max_single_cta_smem_bytes": 55296,
+    "ada_optin_smem_limit_bytes": 101376,
+    "afp8_ptx_verification": {
+      "fp8_mma_m16n8k32_instructions": 880,
+      "fp8_mma_compute_kernels": 46,
+      "software_emu_references": 0,
+      "hw_fp8_cvt_e4m3x2_instructions": 1398,
+      "prmt_b32_instructions": 2788,
+      "esc6_fp8_exp_base_0x50_alu_ops": 3426,
+      "sm120_only_instructions_all_5_exts": 0,
+      "min_cuda_toolkit_for_sm89_fp8_mma": "CUDA 12.4+ (PTX ISA 8.4+)"
+    },
+    "extensions": {
+      "escape_int6": {
+        "obj_rc": 0,
+        "ptx_rc": 0,
+        "ptx_target": ".target sm_89",
+        "warnings_or_errors": 0,
+        "kernel_count": 220,
+        "spilling_kernel_count": 0,
+        "max_spill_stores": 0,
+        "max_spill_loads": 0,
+        "max_stack_bytes": 0,
+        "min_regs": 18,
+        "max_regs": 204,
+        "max_static_smem_bytes": 19712,
+        "fp8_mma_m16n8k32_count": 0,
+        "bf16_mma_m16n8k16_count": 4304,
+        "afp8_emu_ref_count": 0,
+        "prmt_b32_count": 626,
+        "sm120_only_op_count": 0,
+        "max_single_cta_total_smem_bytes": 55296,
+        "ada_99kib_optin_safe": true,
+        "kernel_families": {
+          "bf16_indexed_moe_gemm_2row_kernel": {
+            "count": 4,
+            "min_regs": 38,
+            "max_regs": 40,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "bf16_indexed_moe_grouped_2row_kernel": {
+            "count": 2,
+            "min_regs": 56,
+            "max_regs": 58,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "bf16_super_expert_maxl1_kernel": {
+            "count": 4,
+            "min_regs": 113,
+            "max_regs": 128,
+            "max_static_smem": 2096,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "decode_escape_int6_cp16_2row_kernel": {
+            "count": 65,
+            "min_regs": 45,
+            "max_regs": 102,
+            "max_static_smem": 352,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "decode_escape_int6_cp16_4row_m1_esc6_kernel": {
+            "count": 2,
+            "min_regs": 94,
+            "max_regs": 94,
+            "max_static_smem": 320,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "decode_escape_int6_tc_smallm_kernel": {
+            "count": 30,
+            "min_regs": 71,
+            "max_regs": 114,
+            "max_static_smem": 256,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "escape_int6_moe_general_kernel": {
+            "count": 8,
+            "min_regs": 39,
+            "max_regs": 40,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "escape_int6_moe_grouped_cp16_2row_kernel": {
+            "count": 8,
+            "min_regs": 111,
+            "max_regs": 137,
+            "max_static_smem": 9312,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "escape_int6_moe_grouped_tc_k256_kernel": {
+            "count": 22,
+            "min_regs": 94,
+            "max_regs": 152,
+            "max_static_smem": 19712,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "escape_int6_moe_k256_2row_kernel": {
+            "count": 8,
+            "min_regs": 64,
+            "max_regs": 80,
+            "max_static_smem": 2048,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "escape_int6_moe_p32_fused_cp16_kernel": {
+            "count": 16,
+            "min_regs": 108,
+            "max_regs": 128,
+            "max_static_smem": 7424,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "escape_int6_moe_p32_fused_tc_esc6_kernel": {
+            "count": 16,
+            "min_regs": 100,
+            "max_regs": 112,
+            "max_static_smem": 14592,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "general_escape_int6_fused_kernel": {
+            "count": 2,
+            "min_regs": 34,
+            "max_regs": 36,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "moe_build_expert_groups_kernel": {
+            "count": 2,
+            "min_regs": 36,
+            "max_regs": 36,
+            "max_static_smem": 4112,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "moe_gated_act_bf16_kernel": {
+            "count": 3,
+            "min_regs": 37,
+            "max_regs": 43,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "moe_route_prepare_kernel": {
+            "count": 6,
+            "min_regs": 20,
+            "max_regs": 22,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "moe_weighted_combine_bf16_kernel": {
+            "count": 2,
+            "min_regs": 42,
+            "max_regs": 44,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "prefill_escape_int6_direct_tc_kernel": {
+            "count": 16,
+            "min_regs": 107,
+            "max_regs": 204,
+            "max_static_smem": 256,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "splitk_reduce_scale_bf16_kernel": {
+            "count": 4,
+            "min_regs": 18,
+            "max_regs": 20,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          }
+        }
+      },
+      "bitmap_bf16": {
+        "obj_rc": 0,
+        "ptx_rc": 0,
+        "ptx_target": ".target sm_89",
+        "warnings_or_errors": 0,
+        "kernel_count": 40,
+        "spilling_kernel_count": 0,
+        "max_spill_stores": 0,
+        "max_spill_loads": 0,
+        "max_stack_bytes": 0,
+        "min_regs": 12,
+        "max_regs": 138,
+        "max_static_smem_bytes": 96,
+        "fp8_mma_m16n8k32_count": 0,
+        "bf16_mma_m16n8k16_count": 1008,
+        "afp8_emu_ref_count": 0,
+        "prmt_b32_count": 4623,
+        "sm120_only_op_count": 0,
+        "max_single_cta_total_smem_bytes": 36864,
+        "ada_99kib_optin_safe": true,
+        "kernel_families": {
+          "bitmap_bf16_embedding_kernel": {
+            "count": 2,
+            "min_regs": 44,
+            "max_regs": 44,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "decode_bitmap_bf16_cp16_kernel": {
+            "count": 14,
+            "min_regs": 52,
+            "max_regs": 85,
+            "max_static_smem": 96,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "decode_bitmap_bf16_tc_smallm_kernel": {
+            "count": 13,
+            "min_regs": 80,
+            "max_regs": 128,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "general_bitmap_bf16_fused_kernel": {
+            "count": 1,
+            "min_regs": 43,
+            "max_regs": 43,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "prefill_bitmap_bf16_direct_tc_kernel": {
+            "count": 7,
+            "min_regs": 124,
+            "max_regs": 138,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "splitk_reduce_bitmap_bf16_kernel": {
+            "count": 3,
+            "min_regs": 12,
+            "max_regs": 22,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          }
+        }
+      },
+      "bitmap_fp8": {
+        "obj_rc": 0,
+        "ptx_rc": 0,
+        "ptx_target": ".target sm_89",
+        "warnings_or_errors": 0,
+        "kernel_count": 30,
+        "spilling_kernel_count": 0,
+        "max_spill_stores": 0,
+        "max_spill_loads": 0,
+        "max_stack_bytes": 0,
+        "min_regs": 12,
+        "max_regs": 235,
+        "max_static_smem_bytes": 96,
+        "fp8_mma_m16n8k32_count": 0,
+        "bf16_mma_m16n8k16_count": 784,
+        "afp8_emu_ref_count": 0,
+        "prmt_b32_count": 3172,
+        "sm120_only_op_count": 0,
+        "max_single_cta_total_smem_bytes": 55296,
+        "ada_99kib_optin_safe": true,
+        "kernel_families": {
+          "decode_bitmap_fp8_cp16_kernel": {
+            "count": 14,
+            "min_regs": 52,
+            "max_regs": 80,
+            "max_static_smem": 96,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "decode_bitmap_fp8_tc_smallm_kernel": {
+            "count": 7,
+            "min_regs": 72,
+            "max_regs": 128,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "general_bitmap_fp8_fused_kernel": {
+            "count": 1,
+            "min_regs": 38,
+            "max_regs": 38,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "prefill_bitmap_fp8_direct_tc_kernel": {
+            "count": 5,
+            "min_regs": 114,
+            "max_regs": 235,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "splitk_reduce_bitmap_fp8_kernel": {
+            "count": 3,
+            "min_regs": 12,
+            "max_regs": 22,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          }
+        }
+      },
+      "afp8_prefill": {
+        "obj_rc": 0,
+        "ptx_rc": 0,
+        "ptx_target": ".target sm_89",
+        "warnings_or_errors": 0,
+        "kernel_count": 52,
+        "spilling_kernel_count": 0,
+        "max_spill_stores": 0,
+        "max_spill_loads": 0,
+        "max_stack_bytes": 16,
+        "min_regs": 20,
+        "max_regs": 148,
+        "max_static_smem_bytes": 14336,
+        "fp8_mma_m16n8k32_count": 880,
+        "bf16_mma_m16n8k16_count": 0,
+        "afp8_emu_ref_count": 0,
+        "prmt_b32_count": 2788,
+        "sm120_only_op_count": 0,
+        "max_single_cta_total_smem_bytes": 52224,
+        "ada_99kib_optin_safe": true,
+        "kernel_families": {
+          "afp8_esc6_direct_tc_smallm_kernel": {
+            "count": 12,
+            "min_regs": 92,
+            "max_regs": 98,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "afp8_esc6_moe_grouped_kernel": {
+            "count": 14,
+            "min_regs": 106,
+            "max_regs": 148,
+            "max_static_smem": 14336,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "afp8_moe_build_expert_groups_kernel": {
+            "count": 2,
+            "min_regs": 26,
+            "max_regs": 26,
+            "max_static_smem": 4112,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "afp8_prefill_bitmap_fp8_gemm_kernel": {
+            "count": 8,
+            "min_regs": 75,
+            "max_regs": 120,
+            "max_static_smem": 0,
+            "max_stack": 16,
+            "spills": 0
+          },
+          "afp8_prefill_esc6_gemm_kernel": {
+            "count": 12,
+            "min_regs": 46,
+            "max_regs": 117,
+            "max_static_smem": 0,
+            "max_stack": 16,
+            "spills": 0
+          },
+          "afp8_quantize_act_per_token_kernel": {
+            "count": 1,
+            "min_regs": 40,
+            "max_regs": 40,
+            "max_static_smem": 32,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "afp8_splitk_reduce_kernel": {
+            "count": 3,
+            "min_regs": 20,
+            "max_regs": 24,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          }
+        }
+      },
+      "qat_mxfp4": {
+        "obj_rc": 0,
+        "ptx_rc": 0,
+        "ptx_target": ".target sm_89",
+        "warnings_or_errors": 0,
+        "kernel_count": 26,
+        "spilling_kernel_count": 0,
+        "max_spill_stores": 0,
+        "max_spill_loads": 0,
+        "max_stack_bytes": 0,
+        "min_regs": 12,
+        "max_regs": 204,
+        "max_static_smem_bytes": 4160,
+        "fp8_mma_m16n8k32_count": 0,
+        "bf16_mma_m16n8k16_count": 1312,
+        "afp8_emu_ref_count": 0,
+        "prmt_b32_count": 1124,
+        "sm120_only_op_count": 0,
+        "max_single_cta_total_smem_bytes": 40960,
+        "ada_99kib_optin_safe": true,
+        "kernel_families": {
+          "decode_qat_mxfp4_cp16_2row_kernel": {
+            "count": 9,
+            "min_regs": 64,
+            "max_regs": 139,
+            "max_static_smem": 4160,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "decode_qat_mxfp4_tc_smallm_kernel": {
+            "count": 4,
+            "min_regs": 64,
+            "max_regs": 118,
+            "max_static_smem": 4096,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "general_qat_mxfp4_fused_kernel": {
+            "count": 1,
+            "min_regs": 39,
+            "max_regs": 39,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "mxfp4_splitk_reduce_bf16_kernel": {
+            "count": 3,
+            "min_regs": 12,
+            "max_regs": 16,
+            "max_static_smem": 0,
+            "max_stack": 0,
+            "spills": 0
+          },
+          "prefill_qat_mxfp4_direct_tc_kernel": {
+            "count": 9,
+            "min_regs": 128,
+            "max_regs": 204,
+            "max_static_smem": 4096,
+            "max_stack": 0,
+            "spills": 0
+          }
+        }
+      }
+    }
+  },
+  "empirical_sm86_regression": {
+    "gpu": "NVIDIA GeForce RTX 3080 20GB (SM86)",
+    "tests_passed": 50,
+    "tests_failed": 0,
+    "extensions_verified": [
+      "escape_int6",
+      "bitmap_bf16",
+      "bitmap_fp8",
+      "afp8_prefill",
+      "qat_mxfp4"
+    ]
+  },
+  "simulated_continuous_sm_wave_utilization": {
+    "68_sm": {
+      "afp8_sm_coverage_pct": 100.0,
+      "afp8_wave1_fill_pct": 87.2,
+      "gemma4_combined_wave_fill_pct": 91.7
+    },
+    "80_sm": {
+      "afp8_sm_coverage_pct": 100.0,
+      "afp8_wave1_fill_pct": 78.8,
+      "gemma4_combined_wave_fill_pct": 85.2
+    },
+    "128_sm": {
+      "afp8_sm_coverage_pct": 100.0,
+      "afp8_wave1_fill_pct": 86.5,
+      "gemma4_combined_wave_fill_pct": 87.0
+    },
+    "142_sm": {
+      "afp8_sm_coverage_pct": 100.0,
+      "afp8_wave1_fill_pct": 83.1,
+      "gemma4_combined_wave_fill_pct": 87.1
+    },
+    "170_sm": {
+      "afp8_sm_coverage_pct": 100.0,
+      "afp8_wave1_fill_pct": 74.1,
+      "gemma4_combined_wave_fill_pct": 80.6
+    }
+  },
+  "roofline_calibration_against_measured_sm86_sm120": {
+    "mape_pct": 4.97,
+    "max_error_pct": 7.72,
+    "anchors": [
+      {
+        "scenario": "SM120 TP=1 B=1 Code",
+        "measured_tok_s": 303.68,
+        "predicted_tok_s": 307.23,
+        "predicted_step_ms": 8.23,
+        "abs_rel_error_pct": 1.17
+      },
+      {
+        "scenario": "SM120 TP=1 B=1 Prose",
+        "measured_tok_s": 270.6,
+        "predicted_tok_s": 283.51,
+        "predicted_step_ms": 8.23,
+        "abs_rel_error_pct": 4.77
+      },
+      {
+        "scenario": "SM120 TP=1 B=4 Batch",
+        "measured_tok_s": 711.44,
+        "predicted_tok_s": 656.53,
+        "predicted_step_ms": 13.72,
+        "abs_rel_error_pct": 7.72
+      },
+      {
+        "scenario": "SM120 TP=1 B=8 Batch",
+        "measured_tok_s": 1104.03,
+        "predicted_tok_s": 1039.69,
+        "predicted_step_ms": 17.7,
+        "abs_rel_error_pct": 5.83
+      },
+      {
+        "scenario": "SM86 TP=2 B=1 Code",
+        "measured_tok_s": 220.79,
+        "predicted_tok_s": 210.09,
+        "predicted_step_ms": 12.04,
+        "abs_rel_error_pct": 4.85
+      },
+      {
+        "scenario": "SM86 TP=2 B=1 Prose",
+        "measured_tok_s": 205.29,
+        "predicted_tok_s": 193.87,
+        "predicted_step_ms": 12.04,
+        "abs_rel_error_pct": 5.56
+      },
+      {
+        "scenario": "SM86 TP=2 B=4 Batch",
+        "measured_tok_s": 435.43,
+        "predicted_tok_s": 414.97,
+        "predicted_step_ms": 21.7,
+        "abs_rel_error_pct": 4.7
+      },
+      {
+        "scenario": "SM86 TP=2 B=8 Batch",
+        "measured_tok_s": 654.19,
+        "predicted_tok_s": 620.2,
+        "predicted_step_ms": 29.68,
+        "abs_rel_error_pct": 5.2
+      }
+    ]
+  },
+  "simulated_ada_sm89_roofline_predictions": {
+    "ada_128sm_4090_class_tp1": {
+      "hardware": {
+        "name": "RTX 4090 Class (SM89, 128 SM)",
+        "sm_count": 128,
+        "boost_ghz": 2.52,
+        "hbm_bw_gbs": 1008.0,
+        "bf16_tflops": 165.2,
+        "fp8_f32acc_tflops": 330.3,
+        "expected_bf16_to_fp8_ratio": 3.8,
+        "auto_prefill_mode": "fp8",
+        "tp_size": 1,
+        "vram_gib_per_gpu": 24
+      },
+      "effective_decode_bw_gbs": {
+        "esc6_m1": 839.4,
+        "esc6_m1_pct_hbm": 83.3,
+        "moe_esc6_p192": 837.2,
+        "bitmap_bf16_m1": 904.4
+      },
+      "gemma4_26b_a4b_mtp2_decode_predicted": {
+        "b1_code": {
+          "predicted_tok_s": 215.2,
+          "predicted_step_ms": 11.75,
+          "predicted_tpot_ms": 4.65
+        },
+        "b1_prose": {
+          "predicted_tok_s": 198.6,
+          "predicted_step_ms": 11.75,
+          "predicted_tpot_ms": 5.04
+        },
+        "b4_batch_e2e": {
+          "predicted_tok_s": 442.5,
+          "predicted_step_ms": 20.35,
+          "predicted_tpot_ms": 9.04
+        },
+        "b8_batch_e2e": {
+          "predicted_tok_s": 693.8,
+          "predicted_step_ms": 26.53,
+          "predicted_tpot_ms": 11.53
+        }
+      },
+      "gemma4_dense_m128_prefill_predicted_us": {
+        "qkv_sl_8192x2816": {
+          "bf16_wxa16_us": 133.4,
+          "afp8_prefill_us": 75.8,
+          "afp8_speedup": 1.76
+        },
+        "o_sl_2816x4096": {
+          "bf16_wxa16_us": 68.7,
+          "afp8_prefill_us": 40.9,
+          "afp8_speedup": 1.68
+        },
+        "qkv_fl_9216x2816": {
+          "bf16_wxa16_us": 149.6,
+          "afp8_prefill_us": 84.6,
+          "afp8_speedup": 1.77
+        },
+        "o_fl_2816x8192": {
+          "bf16_wxa16_us": 133.4,
+          "afp8_prefill_us": 78.2,
+          "afp8_speedup": 1.71
+        },
+        "shared_gu_4224x2816": {
+          "bf16_wxa16_us": 70.7,
+          "afp8_prefill_us": 41.4,
+          "afp8_speedup": 1.71
+        },
+        "shared_dn_2816x2112": {
+          "bf16_wxa16_us": 37.4,
+          "afp8_prefill_us": 22.8,
+          "afp8_speedup": 1.64
+        }
+      }
+    },
+    "ada_142sm_l40s_class_tp1": {
+      "hardware": {
+        "name": "L40S / RTX 6000 Ada Class (SM89, 142 SM)",
+        "sm_count": 142,
+        "boost_ghz": 2.52,
+        "hbm_bw_gbs": 864.0,
+        "bf16_tflops": 362.0,
+        "fp8_f32acc_tflops": 366.0,
+        "expected_bf16_to_fp8_ratio": 1.9,
+        "auto_prefill_mode": "bf16",
+        "tp_size": 1,
+        "vram_gib_per_gpu": 48
+      },
+      "effective_decode_bw_gbs": {
+        "esc6_m1": 744.4,
+        "esc6_m1_pct_hbm": 86.2,
+        "moe_esc6_p192": 743.6,
+        "bitmap_bf16_m1": 781.8
+      },
+      "gemma4_26b_a4b_mtp2_decode_predicted": {
+        "b1_code": {
+          "predicted_tok_s": 195.2,
+          "predicted_step_ms": 12.96,
+          "predicted_tpot_ms": 5.12
+        },
+        "b1_prose": {
+          "predicted_tok_s": 180.2,
+          "predicted_step_ms": 12.96,
+          "predicted_tpot_ms": 5.55
+        },
+        "b4_batch_e2e": {
+          "predicted_tok_s": 398.1,
+          "predicted_step_ms": 22.63,
+          "predicted_tpot_ms": 10.05
+        },
+        "b8_batch_e2e": {
+          "predicted_tok_s": 622.9,
+          "predicted_step_ms": 29.55,
+          "predicted_tpot_ms": 12.84
+        }
+      },
+      "gemma4_dense_m128_prefill_predicted_us": {
+        "qkv_sl_8192x2816": {
+          "bf16_wxa16_us": 67.3,
+          "afp8_prefill_us": 70.4,
+          "afp8_speedup": 0.96
+        },
+        "o_sl_2816x4096": {
+          "bf16_wxa16_us": 35.7,
+          "afp8_prefill_us": 38.4,
+          "afp8_speedup": 0.93
+        },
+        "qkv_fl_9216x2816": {
+          "bf16_wxa16_us": 75.2,
+          "afp8_prefill_us": 78.5,
+          "afp8_speedup": 0.96
+        },
+        "o_fl_2816x8192": {
+          "bf16_wxa16_us": 67.3,
+          "afp8_prefill_us": 73.3,
+          "afp8_speedup": 0.92
+        },
+        "shared_gu_4224x2816": {
+          "bf16_wxa16_us": 36.7,
+          "afp8_prefill_us": 38.7,
+          "afp8_speedup": 0.95
+        },
+        "shared_dn_2816x2112": {
+          "bf16_wxa16_us": 20.3,
+          "afp8_prefill_us": 21.5,
+          "afp8_speedup": 0.95
+        }
+      }
+    },
+    "ada_80sm_2x4080s_class_tp2": {
+      "hardware": {
+        "name": "RTX 4080 Super Class (SM89, 80 SM)",
+        "sm_count": 80,
+        "boost_ghz": 2.55,
+        "hbm_bw_gbs": 736.0,
+        "bf16_tflops": 104.5,
+        "fp8_f32acc_tflops": 209.0,
+        "expected_bf16_to_fp8_ratio": 3.5,
+        "auto_prefill_mode": "fp8",
+        "tp_size": 2,
+        "vram_gib_per_gpu": 16
+      },
+      "effective_decode_bw_gbs": {
+        "esc6_m1": 591.3,
+        "esc6_m1_pct_hbm": 80.3,
+        "moe_esc6_p192": 589.0,
+        "bitmap_bf16_m1": 641.3
+      },
+      "gemma4_26b_a4b_mtp2_decode_predicted": {
+        "b1_code": {
+          "predicted_tok_s": 231.1,
+          "predicted_step_ms": 10.95,
+          "predicted_tpot_ms": 4.33
+        },
+        "b1_prose": {
+          "predicted_tok_s": 213.2,
+          "predicted_step_ms": 10.95,
+          "predicted_tpot_ms": 4.69
+        },
+        "b4_batch_e2e": {
+          "predicted_tok_s": 470.4,
+          "predicted_step_ms": 19.15,
+          "predicted_tpot_ms": 8.5
+        },
+        "b8_batch_e2e": {
+          "predicted_tok_s": 705.1,
+          "predicted_step_ms": 26.1,
+          "predicted_tpot_ms": 11.35
+        }
+      },
+      "gemma4_dense_m128_prefill_predicted_us": {
+        "qkv_sl_8192x2816": {
+          "bf16_wxa16_us": 207.9,
+          "afp8_prefill_us": 116.6,
+          "afp8_speedup": 1.78
+        },
+        "o_sl_2816x4096": {
+          "bf16_wxa16_us": 106.0,
+          "afp8_prefill_us": 61.7,
+          "afp8_speedup": 1.72
+        },
+        "qkv_fl_9216x2816": {
+          "bf16_wxa16_us": 233.4,
+          "afp8_prefill_us": 130.5,
+          "afp8_speedup": 1.79
+        },
+        "o_fl_2816x8192": {
+          "bf16_wxa16_us": 207.9,
+          "afp8_prefill_us": 120.0,
+          "afp8_speedup": 1.73
+        },
+        "shared_gu_4224x2816": {
+          "bf16_wxa16_us": 109.1,
+          "afp8_prefill_us": 62.7,
+          "afp8_speedup": 1.74
+        },
+        "shared_dn_2816x2112": {
+          "bf16_wxa16_us": 56.6,
+          "afp8_prefill_us": 33.5,
+          "afp8_speedup": 1.69
+        }
+      }
+    }
+  }
+}

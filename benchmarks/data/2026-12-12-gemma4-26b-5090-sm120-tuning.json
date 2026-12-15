@@ -1,0 +1,270 @@
+{
+  "date": "2026-12-12",
+  "task_id": "W047",
+  "title": "BitLoom Gold SM120 (RTX 5090 / Blackwell) Kernel Tuning + E2E Benchmark vs NVFP4",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "arch": "sm_120",
+    "sm_count": 170,
+    "vram_gib": 32,
+    "hbm_bandwidth_gb_s": 1792,
+    "tp_size": 1,
+    "capability_probe": {
+      "bf16_to_fp8_ratio": 3.058,
+      "prefill_mode": "fp8",
+      "afp8_min_m": 48
+    }
+  },
+  "model": {
+    "name": "Gemma 4 26B-A4B-it (TP=1, MTP=2, 128K)",
+    "gold_recipe": "escape_int7 (esc6 LUT7 ±120, t=0.18, SINQ) + m<=4 BF16 Super Experts + bitmap_bf16 tied embed/lm_head + BF16 Vision Tower",
+    "baseline_compare": "RedHatAI NVFP4 (W4A4)"
+  },
+  "kernel_microbench_cudagraph_us": {
+    "dense_esc6_before_after": {
+      "qkv_sl_8192x2816": {
+        "M1": {"before": 11.5, "after": 11.3},
+        "M3": {"before": 17.3, "after": 13.7},
+        "M12": {"before": 15.9, "after": 16.0},
+        "M24": {"before": 31.1, "after": 23.4},
+        "M48_afp8": {"before_bf16": 34.3, "after_afp8": 32.3},
+        "M128_afp8": {"before_bf16": 116.5, "after_afp8": 58.1}
+      },
+      "o_sl_2816x4096": {
+        "M1": {"before": 7.6, "after": 7.6},
+        "M3": {"before": 10.6, "after": 9.6},
+        "M12": {"before": 17.2, "after": 13.1},
+        "M24": {"before": 21.1, "after": 15.0},
+        "M48_afp8": {"before_bf16": 36.4, "after_afp8": 22.1},
+        "M128_afp8": {"before_bf16": 167.9, "after_afp8": 32.3}
+      },
+      "qkv_fl_9216x2816": {
+        "M1": {"before": 12.7, "after": 12.5},
+        "M3": {"before": 19.5, "after": 14.6},
+        "M12": {"before": 17.0, "after": 17.0},
+        "M24": {"before": 32.9, "after": 24.0},
+        "M48_afp8": {"before_bf16": 35.5, "after_afp8": 34.9},
+        "M128_afp8": {"before_bf16": 117.5, "after_afp8": 61.5}
+      },
+      "o_fl_2816x8192": {
+        "M1": {"before": 12.3, "after": 12.5},
+        "M3": {"before": 19.8, "after": 18.0},
+        "M12": {"before": 33.7, "after": 22.9},
+        "M24": {"before": 41.9, "after": 27.3},
+        "M48_afp8": {"before_bf16": 64.6, "after_afp8": 38.3},
+        "M128_afp8": {"before_bf16": 333.7, "after_afp8": 52.2}
+      },
+      "shared_gate_up_4224x2816": {
+        "M1": {"before": 7.7, "after": 7.3},
+        "M3": {"before": 9.6, "after": 9.8},
+        "M12": {"before": 13.4, "after": 12.5},
+        "M24": {"before": 16.5, "after": 19.3},
+        "M48_afp8": {"before_bf16": 29.2, "after_afp8": 23.5},
+        "M128_afp8": {"before_bf16": 116.9, "after_afp8": 39.9}
+      },
+      "shared_down_2816x2112": {
+        "M1": {"before": 5.8, "after": 5.8},
+        "M3": {"before": 7.8, "after": 7.3},
+        "M12": {"before": 11.5, "after": 9.4},
+        "M24": {"before": 13.6, "after": 12.1},
+        "M48_afp8": {"before_bf16": 19.6, "after_afp8": 18.7},
+        "M128_afp8": {"before_bf16": 94.9, "after_afp8": 27.8}
+      }
+    },
+    "moe_esc6_before_after": {
+      "moe_w13_124x1408x2816": {
+        "P24": {"before": 42.2, "after": 40.5},
+        "P96_uniform": {"before": 120.9, "after": 120.3},
+        "P192_uniform": {"before": 173.3, "after": 171.6},
+        "P3776_prefill": {"before": 996.3, "after": 727.7}
+      },
+      "moe_w2_124x2816x704": {
+        "P24": {"before": 28.0, "after": 23.9},
+        "P96_uniform": {"before": 76.4, "after": 61.0},
+        "P192_uniform": {"before": 107.6, "after": 91.5},
+        "P192_zipf": {"before": 72.6, "after": 58.7},
+        "P3776_prefill": {"before": 501.5, "after": 365.6}
+      },
+      "moe_per_layer_glue_30L": {
+        "per_layer_before_us": 24.2,
+        "per_layer_after_us": 4.6,
+        "total_30L_before_ms": 0.726,
+        "total_30L_after_ms": 0.138,
+        "speedup": 5.26
+      }
+    },
+    "bitmap_bf16_before_after": {
+      "lm_head_262144x2816": {
+        "M1": {"before": 684.6, "after": 686.6, "bw_gb_s": 1656.0},
+        "M3": {"before": 760.3, "after": 753.4, "bw_gb_s": 1509.3},
+        "M8": {"before": 761.0, "after": 724.2, "bw_gb_s": 1570.0},
+        "M12": {"before": 730.2, "after": 743.3, "bw_gb_s": 1529.7},
+        "M24": {"before": 923.7, "after": 877.5, "bw_gb_s": 1295.7}
+      },
+      "mtp_down_1024x8192": {
+        "M12": {"before": 30.5, "after": 12.6, "speedup": 2.42},
+        "M24": {"before": 71.5, "after": 15.6, "speedup": 4.58}
+      }
+    }
+  },
+  "ptxas_sm120_spills": {
+    "escape_int6_esc6_dense_moe_glue": "0 bytes spill stores, 0 bytes spill loads",
+    "afp8_prefill_dense_moe_bitmap_fp8": "0 bytes spill stores, 0 bytes spill loads",
+    "bitmap_bf16_all_kernels": "0 bytes spill stores, 0 bytes spill loads"
+  },
+  "cold_cudagraph_verification": {
+    "dense_esc6_and_afp8_M": [1, 3, 12, 24, 48, 128],
+    "bitmap_bf16_M": [1, 3, 12, 24, 48, 128],
+    "moe_full_apply_and_afp8_P": [8, 24, 96, 192],
+    "vllm_full_and_piecewise_startup": "PASS (2s capture, 0.24 GiB, 0 crashes)"
+  },
+  "e2e_vllm_comparison": {
+    "bitloom_gold_before_tuning": {
+      "wall_time_s": 40.08,
+      "decode_b1_code_256": {
+        "decode_tok_per_s": 245.3,
+        "e2e_tok_per_s": 220.99,
+        "ttft_ms": 42.76,
+        "tpot_ms": 4.077,
+        "mtp_alpha": 0.7657,
+        "mean_accepted_length": 2.5314
+      },
+      "decode_b1_prose_256": {
+        "decode_tok_per_s": 212.6,
+        "e2e_tok_per_s": 205.35,
+        "ttft_ms": 47.18,
+        "tpot_ms": 4.704,
+        "mtp_alpha": 0.6376,
+        "mean_accepted_length": 2.2751
+      },
+      "batch_b4_128": {
+        "e2e_tok_per_s": 582.71,
+        "mtp_alpha": 0.6017,
+        "mean_accepted_length": 2.2035
+      },
+      "batch_b8_128": {
+        "e2e_tok_per_s": 975.02,
+        "mtp_alpha": 0.677,
+        "mean_accepted_length": 2.3541
+      },
+      "vqa_8_samples": {
+        "passed": 8,
+        "total": 8,
+        "mean_ttft_ms": 261.87,
+        "mean_decode_tok_per_s": 275.24,
+        "mtp_alpha": 0.9675
+      },
+      "vqa_1024_sustained": {
+        "ttft_ms": 54.1,
+        "decode_tok_per_s": 237.64,
+        "e2e_tok_per_s": 221.98,
+        "tpot_ms": 4.208,
+        "mtp_alpha": 0.7857
+      },
+      "quality_gate": {
+        "thinking_tools": "13/13",
+        "business_16k_niah": "8/8",
+        "vqa": "8/8",
+        "total": "29/29"
+      }
+    },
+    "bitloom_gold_sm120_tuned": {
+      "wall_time_s": 30.33,
+      "decode_b1_code_256": {
+        "decode_tok_per_s": 303.68,
+        "e2e_tok_per_s": 290.6,
+        "ttft_ms": 42.4,
+        "tpot_ms": 3.293,
+        "mtp_alpha": 0.7648,
+        "mean_accepted_length": 2.5296
+      },
+      "decode_b1_prose_256": {
+        "decode_tok_per_s": 270.6,
+        "e2e_tok_per_s": 260.12,
+        "ttft_ms": 43.32,
+        "tpot_ms": 3.696,
+        "mtp_alpha": 0.6672,
+        "mean_accepted_length": 2.3343
+      },
+      "batch_b4_128": {
+        "e2e_tok_per_s": 711.44,
+        "mtp_alpha": 0.6258,
+        "mean_accepted_length": 2.2517
+      },
+      "batch_b8_128": {
+        "e2e_tok_per_s": 1104.03,
+        "mtp_alpha": 0.6503,
+        "mean_accepted_length": 2.3007
+      },
+      "vqa_8_samples": {
+        "passed": 8,
+        "total": 8,
+        "mean_ttft_ms": 171.8,
+        "mean_decode_tok_per_s": 346.93,
+        "mtp_alpha": 0.9796
+      },
+      "vqa_1024_sustained": {
+        "ttft_ms": 48.43,
+        "decode_tok_per_s": 301.79,
+        "e2e_tok_per_s": 277.13,
+        "tpot_ms": 3.314,
+        "mtp_alpha": 0.8018
+      },
+      "quality_gate": {
+        "thinking_tools": "13/13",
+        "business_16k_niah": "8/8",
+        "vqa": "8/8",
+        "total": "29/29"
+      }
+    },
+    "nvfp4_w4a4_baseline": {
+      "wall_time_s": 27.56,
+      "decode_b1_code_256": {
+        "decode_tok_per_s": 328.15,
+        "e2e_tok_per_s": 318.69,
+        "ttft_ms": 26.19,
+        "tpot_ms": 3.047,
+        "mtp_alpha": 0.7869,
+        "mean_accepted_length": 2.5738
+      },
+      "decode_b1_prose_256": {
+        "decode_tok_per_s": 279.4,
+        "e2e_tok_per_s": 269.61,
+        "ttft_ms": 36.85,
+        "tpot_ms": 3.579,
+        "mtp_alpha": 0.6317,
+        "mean_accepted_length": 2.2633
+      },
+      "batch_b4_128": {
+        "e2e_tok_per_s": 833.47,
+        "mtp_alpha": 0.6146,
+        "mean_accepted_length": 2.2293
+      },
+      "batch_b8_128": {
+        "e2e_tok_per_s": 1510.09,
+        "mtp_alpha": 0.6174,
+        "mean_accepted_length": 2.2347
+      },
+      "vqa_8_samples": {
+        "passed": 8,
+        "total": 8,
+        "mean_ttft_ms": 213.17,
+        "mean_decode_tok_per_s": 341.59,
+        "mtp_alpha": 0.8619
+      },
+      "vqa_1024_sustained": {
+        "ttft_ms": 50.96,
+        "decode_tok_per_s": 299.98,
+        "e2e_tok_per_s": 279.21,
+        "tpot_ms": 3.334,
+        "mtp_alpha": 0.7424
+      },
+      "quality_gate": {
+        "thinking_tools": "13/13",
+        "business_16k_niah": "8/8",
+        "vqa": "8/8",
+        "total": "29/29"
+      }
+    }
+  }
+}
