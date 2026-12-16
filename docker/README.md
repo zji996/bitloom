@@ -87,9 +87,9 @@ docker run --rm -d --name sensenova-loop-dflash2 \
     --speculative-config '{"method":"dflash","model":"kuohao/SenseNova-Loop-9B-DFlash2-BitLoom-Diamond","num_speculative_tokens":7}'
 ```
 
-### 2.2 `Qwen4-35B-A3B Gold + RAM PLE` (`1× SM120 32 GB`, `128K`)
+### 2.2 `Qwen4-35B-A3B Gold + Diamond FP8 Host PLE` (`1× SM120 32 GB`, `128K`, `FULL` CUDA Graphs)
 
-Serve **`kuohao/Qwen4-35B-A3B-BitLoom-Gold`** (`23.79 GiB` GPU resident + `0-ULP bitmap_bf16` RAM PLE, `191.7K` KV tokens, `8/8 PASS` at `128K`) on a single `32 GB` GPU with `64 GB+` host RAM. `ghcr.io/zji996/vllm-bitloom:v0.35.0` natively registers `qwen4_moe*` → `qwen4_exp*` config aliases at startup (zero manual symlinks or `config.json` edits required):
+Serve **`kuohao/Qwen4-35B-A3B-BitLoom-Gold`** (**`44.27 GiB`** total = `25.19 GiB` GPU / `23.77 GiB` resident + **`19.07 GiB` Diamond FP8 Host PLE**, **`228.4 B1 Code` / `657.7 B8`**, **`39.8 s`** load, `181.9K` KV tokens, `8/8 PASS` at `128K`) on a single `32 GB` GPU with `64 GB+` host RAM. `ghcr.io/zji996/vllm-bitloom:v0.35.0` natively registers `qwen4_moe*` → `qwen4_exp*` config aliases and activates native `Qwen4ExpPLEFp8EmbeddingMethod` + **`FULL` CUDA Graphs** out of the box (zero manual symlinks, zero `PIECEWISE` overrides):
 
 ```bash
 docker run --rm -d --name qwen4-35b-gold \
@@ -99,22 +99,19 @@ docker run --rm -d --name qwen4-35b-gold \
   -v bitloom-cache:/cache \
   -e MODELSCOPE_CACHE=/cache/modelscope \
   -e BITLOOM_HUB=modelscope \
-  -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
   -e VLLM_BITLOOM_AUTO_KV=fill \
-  -e VLLM_BITLOOM_ENGRAM_TIER=ram \
-  -e VLLM_BITLOOM_ENGRAM_BITMAP_BF16=1 \
   ghcr.io/zji996/vllm-bitloom:v0.35.0 \
   serve kuohao/Qwen4-35B-A3B-BitLoom-Gold \
     --served-model-name qwen4-35b-a3b-bitloom \
     --quantization bitloom \
     --trust-remote-code \
     --max-model-len 131072 \
-    --max-num-seqs 16 \
-    --compilation-config '{"cudagraph_mode":"PIECEWISE"}'
+    --max-num-seqs 64 \
+    --engram-config '{"cpu_offload": true}'
 ```
 
-> **Honest runtime notes for `Qwen4-35B-A3B`:**
-> - On `62–64 GiB` RAM hosts, `VLLM_BITLOOM_ENGRAM_TIER=ram` + `VLLM_BITLOOM_ENGRAM_BITMAP_BF16=1` keeps the `0-ULP` PLE table within `~29 GiB` RAM, but requires `--compilation-config '{"cudagraph_mode":"PIECEWISE"}'` (decode `22.3 B1 / 160.2 B8` vs `FP8` pinned PLE + `FULL` CUDA Graph).
+> **Runtime notes for `Qwen4-35B-A3B`:**
+> - With `Diamond FP8` Host PLE (`text_config.ple_embedding_dtype = "float8_e4m3fn"`, `31.57 dB` SQNR), the `19.07 GiB` PLE table fits cleanly inside pinned UVA/DMA host RAM on `62–64 GiB` hosts, unlocking native `FULL` CUDA Graphs (`0.13 GiB`) and **`228.4 tok/s` B1 / `657.7 tok/s` B8** (`10.23×` faster than legacy `PIECEWISE` CPU-decoded `bitmap_bf16` PLE).
 > - Upstream vLLM `0.35.0` `Qwen4Exp` currently raises `NotImplementedError` for external `DFlash2` proposers; `Qwen4-35B-A3B-Dflash2-BitLoom-Diamond` (`0.62 GiB`) is ready and awaiting upstream wiring.
 
 ---

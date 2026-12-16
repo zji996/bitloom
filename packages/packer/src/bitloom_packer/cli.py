@@ -21,6 +21,7 @@ from bitloom_packer.analyzers.inspect_report import (
 from bitloom_packer.analyzers.moe_probe import compute_moe_breakeven
 from bitloom_packer.encoders.checkpoint import pack_model_dir, resolve_pack_device
 from bitloom_packer.encoders.moe_checkpoint import pack_gold_checkpoint, pack_silver_checkpoint
+from bitloom_packer.encoders.ple_fp8 import upgrade_checkpoint_ple_to_fp8
 
 DEFAULT_ESCAPE_TARGETS = "0.10,0.12,0.15,0.18,0.22"
 
@@ -420,6 +421,17 @@ def _cmd_pack_gold(args: argparse.Namespace) -> dict[str, Any]:
         lut5_dense_group_size=getattr(args, "lut5_dense_group_size", None),
         lut5_moe_group_size=getattr(args, "lut5_moe_group_size", None),
         tier=tier,
+        ple_dtype=getattr(args, "ple_dtype", "fp8"),
+    )
+
+
+def _cmd_upgrade_ple_fp8(args: argparse.Namespace) -> dict[str, Any]:
+    return upgrade_checkpoint_ple_to_fp8(
+        args.input_path,
+        args.output_dir,
+        max_shard_size_gb=args.max_shard_size_gb,
+        device=args.device,
+        progress_callback=_cli_progress_callback,
     )
 
 
@@ -678,6 +690,16 @@ def build_parser() -> argparse.ArgumentParser:
         "(default: 5.0; 0 disables sharding)",
     )
     p_gold.add_argument(
+        "--ple-dtype",
+        choices=("fp8", "bf16"),
+        default="fp8",
+        help=(
+            "Host PLE N-gram embedding storage dtype for Format v3 checkpoints: "
+            "'fp8' (default, Diamond FP8 E4M3 + global F32 weight_scale for native FULL CUDA "
+            "Graphs and 2x host RAM shrink) or 'bf16' (passthrough raw BF16)"
+        ),
+    )
+    p_gold.add_argument(
         "--device",
         default="auto",
         help="Packing device: 'auto' (streaming CUDA if available, else CPU), 'cpu', or 'cuda[:i]'",
@@ -742,6 +764,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="Packing device: 'auto' (streaming CUDA if available, else CPU), 'cpu', or 'cuda[:i]'",
     )
 
+    p_ple = sub.add_parser(
+        "upgrade-ple-fp8",
+        help=(
+            "Incrementally upgrade an existing packed checkpoint's BF16 Host PLE N-gram shards "
+            "to Diamond FP8 E4M3 + weight_scale while reusing GPU shards byte-for-byte"
+        ),
+    )
+    p_ple.add_argument("input_path", help="Path to existing packed checkpoint directory")
+    p_ple.add_argument(
+        "--output-dir", required=True, help="Output directory for upgraded checkpoint"
+    )
+    p_ple.add_argument(
+        "--max-shard-size-gb",
+        type=_parse_nonneg_finite_float_arg,
+        default=5.0,
+        help="Maximum safetensors shard size in GB for newly written PLE shards (default: 5.0)",
+    )
+    p_ple.add_argument(
+        "--device",
+        default="auto",
+        help="Quantization device: 'auto' (CUDA if available, else CPU), 'cpu', or 'cuda[:i]'",
+    )
+
     return parser
 
 
@@ -766,6 +811,8 @@ def main(argv: list[str] | None = None) -> int:
             out = _cmd_pack_gold(args)
         elif args.command == "pack-silver":
             out = _cmd_pack_silver(args)
+        elif args.command == "upgrade-ple-fp8":
+            out = _cmd_upgrade_ple_fp8(args)
         else:
             parser.error(f"unknown command: {args.command}")
             return 2

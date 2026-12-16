@@ -697,9 +697,13 @@ def pack_gold_lut5_sel_checkpoint(
     max_shard_size_gb: float = 5.0,
     device: str = "auto",
     progress_callback: Callable[[str], None] | None = None,
+    ple_dtype: str = "fp8",
 ) -> dict[str, Any]:
     """Stream-pack a HuggingFace checkpoint into Format v3 (`format_version="0.3"`, `lut5_sel`)."""
+    from bitloom_packer.encoders import ple_fp8 as _ple_fp8  # noqa: PLC0415
     from bitloom_packer.encoders._moe_ckpt_gold import _export_bitmap_bf16_layer  # noqa: PLC0415
+
+    ple_dtype_norm = _ple_fp8.normalize_ple_dtype(ple_dtype)
 
     if dense_group_size not in VALID_LUT5_K_GROUPS:
         raise ValueError(
@@ -1176,17 +1180,16 @@ def pack_gold_lut5_sel_checkpoint(
             passthrough_gpu_resident_bytes += int(entry.data_offsets[1] - entry.data_offsets[0])
             raw_gpu_passthrough_count += 1
 
-        host_offload_ngram_bytes = sum(
-            int(e.data_offsets[1] - e.data_offsets[0]) for e in host_offload_ngram_entries
+        host_offload_ngram_bytes, host_offload_ngram_tensor_names, ple_fp8_report = (
+            _ple_fp8.write_host_offload_ngram_entries(
+                host_offload_ngram_entries,
+                shard_writer,
+                ple_dtype=ple_dtype_norm,
+                max_shard_bytes=max_shard_bytes,
+                device=resolved_device,
+                progress_callback=progress_callback,
+            )
         )
-        if host_offload_ngram_entries:
-            if (
-                max_shard_bytes > 0
-                and shard_writer.total_bytes + host_offload_ngram_bytes > max_shard_bytes
-            ):
-                shard_writer.flush_shard()
-            for ng_entry in host_offload_ngram_entries:
-                shard_writer.add_passthrough(ng_entry.name, ng_entry)
 
         weights_files, weights_index_file, total_checkpoint_tensor_bytes, weight_map = (
             shard_writer.finalize()
@@ -1228,12 +1231,12 @@ def pack_gold_lut5_sel_checkpoint(
 
     weights_filename = weights_index_file if weights_index_file is not None else weights_files[0]
     host_offload_ngram_shards = (
-        sorted({weight_map[e.name] for e in host_offload_ngram_entries if e.name in weight_map})
-        if host_offload_ngram_entries
+        sorted({weight_map[t] for t in host_offload_ngram_tensor_names if t in weight_map})
+        if host_offload_ngram_tensor_names
         else []
     )
     gpu_resident_bytes = total_checkpoint_tensor_bytes - host_offload_ngram_bytes
-    passthrough_count = raw_gpu_passthrough_count + len(host_offload_ngram_entries)
+    passthrough_count = raw_gpu_passthrough_count + len(host_offload_ngram_tensor_names)
 
     default_spec = (
         bitmap_spec
@@ -1288,21 +1291,25 @@ def pack_gold_lut5_sel_checkpoint(
             "passthrough_tensors": passthrough_count,
             "gpu_resident_bytes": gpu_resident_bytes,
             "host_offload_ngram_bytes": host_offload_ngram_bytes,
-            "host_offload_ngram_tensors": len(host_offload_ngram_entries),
+            "host_offload_ngram_tensors": len(host_offload_ngram_tensor_names),
             **(
                 {"host_offload_ngram_shards": host_offload_ngram_shards}
                 if host_offload_ngram_shards
                 else {}
             ),
+            **_ple_fp8.ple_fp8_config_metadata(ple_fp8_report),
             **({"skip_layers": skip_layer_hints} if skip_layer_hints else {}),
         },
     )
     (dst_path / "bitloom_config.json").write_text(config.to_json() + "\n", encoding="utf-8")
 
+    out_hf_config = (
+        _ple_fp8.apply_ple_fp8_hf_config(hf_config) if ple_fp8_report is not None else hf_config
+    )
     _copy_hf_auxiliary_files(
         src_path,
         dst_path,
-        hf_config=hf_config,
+        hf_config=out_hf_config,
         bitloom_config=config,
     )
 
@@ -1345,6 +1352,11 @@ def pack_gold_lut5_sel_checkpoint(
         "weights_format": "safetensors",
         "max_shard_size_gb": float(max_shard_size_gb),
         "host_offload_ngram_shards": host_offload_ngram_shards,
+        **(
+            {"ple_fp8": {k: v for k, v in ple_fp8_report.items() if k != "tensor_names"}}
+            if ple_fp8_report is not None
+            else {}
+        ),
         "online_packing": False,
         "logical_bits": 16 if all_bitmap_bf16 else 5,
         "use_sinq": False,
@@ -1361,7 +1373,8 @@ def pack_gold_lut5_sel_checkpoint(
             "packed_bitmap_linear_layers": len(bitmap_linear_records),
             "skipped_2d_layers": len(skipped_records),
             "passthrough_tensors": passthrough_count,
-            "host_offload_ngram_tensors": len(host_offload_ngram_entries),
+            "host_offload_ngram_tensors": len(host_offload_ngram_tensor_names),
+            **_ple_fp8.ple_fp8_manifest_summary(ple_fp8_report),
             "moe_backbone_params": moe_backbone_params,
             "moe_super_params": moe_super_params,
             "dense_params": dense_params,

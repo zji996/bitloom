@@ -66,6 +66,14 @@ from bitloom_packer.encoders.moe_checkpoint import (
     pack_moe_checkpoint,
     resolve_super_expert_ids,
 )
+from bitloom_packer.encoders.ple_fp8 import (
+    apply_ple_fp8_hf_config,
+    dequantize_ple_fp8_numpy,
+    is_ple_ngram_shard_tensor,
+    pack_ple_shards_fp8_streaming,
+    quantize_ple_shard_fp8_numpy,
+    upgrade_checkpoint_ple_to_fp8,
+)
 from bitloom_packer.encoders.qat_mxfp4 import (
     QatMxfp4Encoded,
     bf16_bits_to_fp32_numpy,
@@ -114,6 +122,7 @@ __all__ = [
     "WATERFILL_GLOBAL_MULTS",
     "absorb_sinq_into_prev_linear",
     "absorb_sinq_into_rmsnorm",
+    "apply_ple_fp8_hf_config",
     "bf16_bits_to_fp32_numpy",
     "classify_layer_name",
     "closed_form_row_scales_numpy",
@@ -126,6 +135,7 @@ __all__ = [
     "decode_bitmap_fp8",
     "dequantize_escape_int6",
     "dequantize_packed_tensors",
+    "dequantize_ple_fp8_numpy",
     "dequantize_qat_mxfp4",
     "dequantize_qat_mxfp4_bf16_bits",
     "encode_bitmap_bf16",
@@ -136,6 +146,7 @@ __all__ = [
     "fp8_e4m3_u8_to_bf16_u16_numpy",
     "fp8_e4m3_u8_to_float32_numpy",
     "is_deepseek_v41_hybrid_checkpoint",
+    "is_ple_ngram_shard_tensor",
     "pack_bitmap_bf16_numpy",
     "pack_bitmap_fp8_numpy",
     "pack_deepseek_v41_checkpoint",
@@ -143,6 +154,7 @@ __all__ = [
     "pack_gold_checkpoint",
     "pack_model_dir",
     "pack_moe_checkpoint",
+    "pack_ple_shards_fp8_streaming",
     "pack_qat_mxfp4_numpy",
     "probe_bf16_exponent_entropy",
     "probe_e2m1_ue8m0",
@@ -150,6 +162,7 @@ __all__ = [
     "quantize_escape_rd_waterfill_numpy",
     "quantize_escape_rd_waterfill_torch",
     "quantize_fp8_e4m3_group_numpy",
+    "quantize_ple_shard_fp8_numpy",
     "quantize_qat_mxfp4",
     "resolve_pack_device",
     "resolve_super_expert_ids",
@@ -167,4 +180,5 @@ __all__ = [
     "unpack_deepseek_v41_mxfp8",
     "unpack_escape_int6_numpy",
     "unpack_qat_mxfp4_numpy",
+    "upgrade_checkpoint_ple_to_fp8",
 ]

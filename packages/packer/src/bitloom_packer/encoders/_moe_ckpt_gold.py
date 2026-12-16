@@ -260,6 +260,7 @@ def pack_gold_checkpoint(
     lut5_dense_group_size: int | None = None,
     lut5_moe_group_size: int | None = None,
     tier: str = "gold",
+    ple_dtype: str = "fp8",
 ) -> dict[str, Any]:
     """Unified BitLoom Gold streaming checkpoint packer for hybrid Dense + Reverse MoE models.
 
@@ -366,6 +367,7 @@ def pack_gold_checkpoint(
             max_shard_size_gb=max_shard_size_gb,
             device=device,
             progress_callback=progress_callback,
+            ple_dtype=ple_dtype,
         )
     if logical_bits not in (6, 7):
         raise ValueError(f"logical_bits must be 6 or 7, got {logical_bits}")

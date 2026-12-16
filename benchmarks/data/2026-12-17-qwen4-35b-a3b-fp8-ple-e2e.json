@@ -1,0 +1,147 @@
+{
+  "benchmark": "qwen4-35b-a3b-fp8-ple-e2e-showdown",
+  "date": "2026-12-17",
+  "runtime": {
+    "image": "bitloom/vllm-bitloom:v0.35.0",
+    "vllm_version": "0.35.0",
+    "transformers_version": "5.25.1",
+    "zero_code_mount": true,
+    "zero_manual_qwen4_alias": true,
+    "auto_kv": "fill",
+    "host_profile": "1× SM120 (32 GB VRAM) + 62 GiB Host RAM",
+    "anti_apc_protocol": "unique UUID prefix per request + Prometheus /metrics delta assertion (prefix_cache_hits_delta == 0)"
+  },
+  "diamond_fp8_ple_upgrade": {
+    "ple_dtype": "float8_e4m3fn",
+    "num_ple_shards": 128,
+    "weight_scale_tensor": "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.weight_scale",
+    "weight_scale_f32": 0.005126953125,
+    "max_abs": 2.296875,
+    "orig_ple_bytes": 40960917504,
+    "packed_ple_bytes": 20480458756,
+    "orig_ple_gib": 38.15,
+    "packed_ple_gib": 19.07,
+    "compression_ratio": 2.0,
+    "weighted_sqnr_db": 31.5674,
+    "min_shard_sqnr_db": 31.565,
+    "max_shard_sqnr_db": 31.5693,
+    "max_abs_err": 0.078125,
+    "gpu_shards_reused_byte_exact": 6,
+    "gpu_resident_bytes": 27050974532,
+    "gpu_resident_gib": 25.19,
+    "total_checkpoint_tensor_bytes": 47531433288,
+    "total_disk_gib": 44.27,
+    "total_disk_gb": 47.53,
+    "total_shards": 11
+  },
+  "configs": {
+    "bitloom_gold_diamond_fp8_ple": {
+      "status": "ok",
+      "max_model_len": 131072,
+      "endpoint": "/v1/completions (ChatML-framed; identical to RadixArk NVFP4 baseline)",
+      "ple_mode": "Native Qwen4ExpPLEFp8EmbeddingMethod (weight_dtype=torch.float8_e4m3fn, weight_device=cpu, pinned=True), FULL CUDA graphs (11/11, 0.13 GiB)",
+      "resident_weight_gib": 23.77,
+      "weight_load_s": 39.82,
+      "cuda_graph_gib": 0.13,
+      "kv_cache_gib": 6.56,
+      "kv_cache_tokens": 181935,
+      "max_concurrency_128k_x": 1.39,
+      "gpu_vram_used_mib": 29767,
+      "host_ram_used": "37Gi",
+      "host_ram_available": "24Gi",
+      "apc_prefix_cache_hits_delta": 0,
+      "apc_clean": true,
+      "throughput": {
+        "b1_code": {
+          "name": "b1_code",
+          "batch_size": 1,
+          "decode_tps": 228.44,
+          "e2e_tps": 209.23,
+          "per_stream_tps": 228.44,
+          "ttft_ms_p50": 79.1,
+          "ttft_ms_mean": 108.68,
+          "ttft_ms_p95": 168.82,
+          "trials_ttft_ms": [168.82, 79.1, 78.12],
+          "trials_decode_tps": [228.67, 228.3, 228.36],
+          "prom_delta": {
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 249
+          }
+        },
+        "b1_prose": {
+          "name": "b1_prose",
+          "batch_size": 1,
+          "decode_tps": 227.2,
+          "e2e_tps": 213.69,
+          "per_stream_tps": 227.2,
+          "ttft_ms_p50": 77.91,
+          "ttft_ms_mean": 75.66,
+          "ttft_ms_p95": 78.32,
+          "trials_ttft_ms": [78.32, 70.75, 77.91],
+          "trials_decode_tps": [226.24, 227.25, 228.11],
+          "prom_delta": {
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 240
+          }
+        },
+        "b4": {
+          "name": "b4",
+          "batch_size": 4,
+          "e2e_tps": 350.56,
+          "per_stream_tps": 87.64,
+          "elapsed_s": 1.461,
+          "completion_tokens": 512,
+          "prom_delta": {
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 268
+          }
+        },
+        "b8": {
+          "name": "b8",
+          "batch_size": 8,
+          "e2e_tps": 657.67,
+          "per_stream_tps": 82.21,
+          "elapsed_s": 1.557,
+          "completion_tokens": 1024,
+          "prom_delta": {
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 535
+          }
+        }
+      },
+      "business_regression": {
+        "passed": 8,
+        "total": 8,
+        "failed_tasks": [],
+        "niah_2_5k_prompt_tokens": 4166,
+        "niah_16k_prompt_tokens": 26933
+      }
+    },
+    "historical_bitloom_gold_bitmap_bf16_piecewise": {
+      "reference_file": "benchmarks/data/2026-12-16-qwen4-35b-a3b-e2e.json",
+      "ple_mode": "0-ULP bitmap_bf16 RAM PLE (~29 GiB), PIECEWISE CUDA graphs",
+      "resident_weight_gib": 23.79,
+      "weight_load_s": 598.75,
+      "kv_cache_tokens": 191717,
+      "b1_code_decode_tps": 22.32,
+      "b1_prose_decode_tps": 22.37,
+      "b1_code_ttft_p50_ms": 110.15,
+      "b4_e2e_tps": 79.2,
+      "b8_e2e_tps": 160.16,
+      "business_regression_passed": "8/8"
+    },
+    "historical_radixark_nvfp4_bare": {
+      "reference_file": "benchmarks/data/2026-12-16-qwen4-35b-a3b-e2e.json",
+      "ple_mode": "Native Qwen4ExpPLEFp8EmbeddingMethod (~19 GiB pinned RAM), FULL CUDA graphs (0.11 GiB)",
+      "resident_weight_gib": 23.13,
+      "weight_load_s": 420.79,
+      "kv_cache_tokens": 209323,
+      "b1_code_decode_tps": 167.43,
+      "b1_prose_decode_tps": 167.39,
+      "b1_code_ttft_p50_ms": 67.94,
+      "b4_e2e_tps": 382.46,
+      "b8_e2e_tps": 680.59,
+      "business_regression_passed": "8/8"
+    }
+  }
+}
