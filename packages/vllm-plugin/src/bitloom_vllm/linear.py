@@ -50,6 +50,7 @@ from bitloom_kernels.ops import (
 from bitloom_kernels.qat_mxfp4_cuda import QatMxfp4GpuWeight, QatMxfp4V2GpuWeight
 from bitloom_kernels.quantize import online_pack_escape_int6, sinq_normalize_torch  # noqa: F401
 
+from bitloom_vllm._linear_bitmap_bf16 import register_offline_bitmap_bf16_parameters
 from bitloom_vllm._linear_lut5 import (
     apply_lut5_linear_layer,
     register_offline_lut5_parameters,
@@ -248,6 +249,21 @@ class BitLoomLinearMethod(LinearMethodBase):
                 output_partition_sizes=list(output_partition_sizes),
                 input_size=int(input_size),
                 output_size=int(output_size),
+                extra_weight_attrs=extra_weight_attrs,
+            )
+        elif (
+            not self.online_packing
+            and self.layer_spec.primitive is FormatPrimitive.BITMAP_BF16_FP8
+            and self.layer_spec.logical_bits == 16
+        ):
+            register_offline_bitmap_bf16_parameters(
+                layer,
+                prefix=self.prefix,
+                input_size_per_partition=in_features,
+                output_partition_sizes=list(output_partition_sizes),
+                input_size=int(input_size),
+                output_size=int(output_size),
+                k_group=self.k_group,
                 extra_weight_attrs=extra_weight_attrs,
             )
         else:

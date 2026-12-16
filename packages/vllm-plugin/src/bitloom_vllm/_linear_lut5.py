@@ -447,16 +447,36 @@ def register_offline_lut5_parameters(
 
 def cleanup_offline_lut5_parameters(layer: Any) -> None:
     """Remove temporary offline `lut5_sel` parameter placeholders and staging state."""
+    import torch  # noqa: PLC0415
+
     params = getattr(layer, "_parameters", None)
     for suffix in OFFLINE_LUT5_PARAM_SUFFIXES:
+        param = None
         if isinstance(params, dict) and suffix in params:
-            del params[suffix]
+            param = params.pop(suffix)
         elif hasattr(layer, suffix):
+            param = getattr(layer, suffix, None)
             try:
                 delattr(layer, suffix)
             except AttributeError:
                 setattr(layer, suffix, None)
-    if hasattr(layer, "_bitloom_lut5_offline_state"):
+        if param is not None:
+            if hasattr(param, "weight_loader"):
+                try:
+                    delattr(param, "weight_loader")
+                except AttributeError:
+                    param.weight_loader = None
+            if isinstance(param, torch.nn.Parameter):
+                param.data = torch.empty((0,), dtype=param.dtype)
+    state: OfflineLut5LoadState | None = getattr(layer, "_bitloom_lut5_offline_state", None)
+    if state is not None:
+        for slot in state.slots.values():
+            slot.q_mag = None
+            slot.q_sign = None
+            slot.q_sel = None
+            slot.row_scale = None
+            slot.unaligned_raw.clear()
+        state.slots.clear()
         delattr(layer, "_bitloom_lut5_offline_state")
 
 

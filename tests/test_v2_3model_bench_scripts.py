@@ -418,6 +418,9 @@ def test_export_nvfp4_skip_rules_sha256_and_ep_plan(tmp_path: Path) -> None:
         "model.language_model.embed_tokens",
         "model.visual.blocks.0.attn.qkv",
         "mtp.layers.0.self_attn.q_proj",
+        "model.layers.4.mhc_attn",
+        "model.layers.4.mhc_ffn",
+        "model.loop_gate",
     ):
         assert exp_mod.should_skip_nvfp4_linear(skip_name), skip_name
     for keep_name in (
@@ -426,6 +429,14 @@ def test_export_nvfp4_skip_rules_sha256_and_ep_plan(tmp_path: Path) -> None:
         "model.language_model.layers.0.mlp.down_proj",
     ):
         assert not exp_mod.should_skip_nvfp4_linear(keep_name), keep_name
+
+    ct_cfg = exp_mod.build_compressed_tensors_quant_config()
+    for pat in ("re:.*mhc_attn.*", "re:.*mhc_ffn.*", "re:.*loop_gate.*"):
+        assert pat in ct_cfg["ignore"]
+    parsed_nv = exp_mod.build_parser().parse_args(
+        ["nvfp4", "--bf16-dir", str(tmp_path), "--output-dir", str(tmp_path / "out")]
+    )
+    assert parsed_nv.trust_remote_code is True
 
     # SHA256SUMS + provenance verification + tamper rejection
     ckpt = tmp_path / "ckpt"
@@ -816,3 +827,44 @@ def test_render_chart_spec_end_to_end_and_sanitization_gate(tmp_path: Path) -> N
         )
         == 2
     )
+
+
+def test_sensenova_loop_9b_accuracy_and_nvfp4_hooks(tmp_path: Path) -> None:
+    assert "sensenova-loop-9b" in acc_mod.MODEL_SPECS
+    spec = acc_mod.MODEL_SPECS["sensenova-loop-9b"]
+    assert spec["chart_model_id"] == "sensenova-loop-9b"
+    assert spec["is_moe"] is False
+
+    # mhc_attn / mhc_ffn parameters stay FP32; regular projections cast to BF16
+    assert acc_mod._should_keep_fp32_param("mhc_attn.weight") is True
+    assert acc_mod._should_keep_fp32_param("mhc_ffn.bias") is True
+    assert acc_mod._should_keep_fp32_param("self_attn.q_proj.weight") is False
+    assert acc_mod._should_keep_fp32_param("linear_attn.in_proj_qkv.weight") is False
+
+    # export_nvfp4_reference skips hidden dotfiles and parses --device-map
+    src_dir = tmp_path / "src_ckpt"
+    dst_dir = tmp_path / "dst_ckpt"
+    src_dir.mkdir()
+    dst_dir.mkdir()
+    (src_dir / ".msc").write_text("hidden", encoding="utf-8")
+    (src_dir / ".mv").write_text("hidden", encoding="utf-8")
+    (src_dir / "tokenizer.json").write_text("{}", encoding="utf-8")
+    (src_dir / "modeling_sensenova_loop.py").write_text("# code\n", encoding="utf-8")
+    exp_mod._copy_aux_files(src_dir, dst_dir)
+    assert not (dst_dir / ".msc").exists()
+    assert not (dst_dir / ".mv").exists()
+    assert (dst_dir / "tokenizer.json").is_file()
+    assert (dst_dir / "modeling_sensenova_loop.py").is_file()
+
+    parsed = exp_mod.build_parser().parse_args(
+        [
+            "nvfp4",
+            "--bf16-dir",
+            str(src_dir),
+            "--output-dir",
+            str(dst_dir),
+            "--device-map",
+            "auto",
+        ]
+    )
+    assert parsed.device_map == "auto"

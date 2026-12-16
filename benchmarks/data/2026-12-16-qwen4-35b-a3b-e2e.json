@@ -1,0 +1,271 @@
+{
+  "benchmark": "qwen4-35b-a3b-e2e-showdown",
+  "date": "2026-12-16",
+  "runtime": {
+    "image": "bitloom/vllm-bitloom:v0.35.0",
+    "vllm_version": "0.35.0",
+    "transformers_version": "5.25.1",
+    "zero_code_mount": true,
+    "auto_kv": "fill",
+    "host_profile": "1× SM120 (32 GB VRAM) + 62 GiB Host RAM",
+    "anti_apc_protocol": "unique UUID prefix per request + Prometheus /metrics delta assertion (prefix_cache_hits_delta == 0)"
+  },
+  "footprint_ledger": {
+    "bf16_master": {
+      "gpu_resident_gib": 63.92,
+      "ple_host_gib": 38.15,
+      "total_gib": 102.07
+    },
+    "bitloom_gold": {
+      "gpu_resident_gib": 25.19,
+      "ple_host_gib": 38.15,
+      "ple_bitmap_bf16_ram_gib": "~29 (0-ULP)",
+      "total_disk_gib": 63.34
+    },
+    "bitloom_dflash2_diamond": {
+      "gpu_resident_gib": 0.62,
+      "precision": "0-ULP bitmap_bf16 (47 linears, max_abs_err=0.0)"
+    },
+    "radixark_nvfp4": {
+      "total_disk_gib": 44.0,
+      "gpu_resident_gib_loaded": 23.13,
+      "ple_format": "FP8 quantized (Qwen4ExpPLEFp8EmbeddingMethod)"
+    }
+  },
+  "configs": {
+    "bitloom_gold_bare": {
+      "status": "ok",
+      "max_model_len": 131072,
+      "endpoint": "/v1/chat/completions",
+      "resident_weight_gib": 23.79,
+      "weight_load_s": 598.75,
+      "cuda_graph_gib": null,
+      "kv_cache_gib": 6.64,
+      "kv_cache_tokens": 191717,
+      "max_concurrency_128k_x": 1.46,
+      "gpu_vram_used_mib": 29775,
+      "host_ram_used": "37Gi",
+      "host_ram_available": "25Gi",
+      "apc_prefix_cache_hits_delta": 0,
+      "apc_clean": true,
+      "throughput": {
+        "b1_code": {
+          "name": "b1_code",
+          "batch_size": 1,
+          "decode_tps": 22.32,
+          "e2e_tps": 22.14,
+          "per_stream_tps": 22.32,
+          "ttft_ms_p50": 110.15,
+          "ttft_ms_mean": 119.36,
+          "ttft_ms_p95": 140.5,
+          "trials_ttft_ms": [
+            140.5,
+            110.15,
+            107.43
+          ],
+          "prom_delta": {
+            "num_drafts": 0,
+            "num_draft_tokens": 0,
+            "num_accepted_tokens": 0,
+            "acceptance_rate_alpha": null,
+            "spec_alpha_pct": null,
+            "mean_accepted_length": null,
+            "per_pos_acceptance": {},
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 253
+          }
+        },
+        "b1_prose": {
+          "name": "b1_prose",
+          "batch_size": 1,
+          "decode_tps": 22.37,
+          "e2e_tps": 22.21,
+          "per_stream_tps": 22.37,
+          "ttft_ms_p50": 124.87,
+          "ttft_ms_mean": 184.09,
+          "ttft_ms_p95": 319.96,
+          "trials_ttft_ms": [
+            319.96,
+            124.87,
+            107.43
+          ],
+          "prom_delta": {
+            "num_drafts": 0,
+            "num_draft_tokens": 0,
+            "num_accepted_tokens": 0,
+            "acceptance_rate_alpha": null,
+            "spec_alpha_pct": null,
+            "mean_accepted_length": null,
+            "per_pos_acceptance": {},
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 318
+          }
+        },
+        "b4": {
+          "name": "b4",
+          "batch_size": 4,
+          "e2e_tps": 79.2,
+          "per_stream_tps": 19.8,
+          "elapsed_s": 6.464,
+          "completion_tokens": 512,
+          "prom_delta": {
+            "num_drafts": 0,
+            "num_draft_tokens": 0,
+            "num_accepted_tokens": 0,
+            "acceptance_rate_alpha": null,
+            "spec_alpha_pct": null,
+            "mean_accepted_length": null,
+            "per_pos_acceptance": {},
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 594
+          }
+        },
+        "b8": {
+          "name": "b8",
+          "batch_size": 8,
+          "e2e_tps": 160.16,
+          "per_stream_tps": 20.02,
+          "elapsed_s": 6.394,
+          "completion_tokens": 1024,
+          "prom_delta": {
+            "num_drafts": 0,
+            "num_draft_tokens": 0,
+            "num_accepted_tokens": 0,
+            "acceptance_rate_alpha": null,
+            "spec_alpha_pct": null,
+            "mean_accepted_length": null,
+            "per_pos_acceptance": {},
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 1189
+          }
+        }
+      },
+      "business_regression": {
+        "passed": 8,
+        "total": 8,
+        "failed_tasks": []
+      },
+      "ple_mode": "VLLM_BITLOOM_ENGRAM_TIER=ram, VLLM_BITLOOM_ENGRAM_BITMAP_BF16=1 (0-ULP bitmap_bf16 RAM PLE ~29 GiB), PIECEWISE CUDA graphs"
+    },
+    "bitloom_gold_dflash2_diamond": {
+      "status": "blocked_upstream_vllm",
+      "error": "NotImplementedError: Qwen4Exp speculative decoding supports only its native MTP checkpoint and linear n-gram proposers",
+      "note": "Qwen4-35B-A3B-Dflash2-BitLoom-Diamond (0.62 GiB) is 0-ULP verified and loads cleanly via BitLoom offline bitmap_bf16 loader, but upstream vLLM 0.35.0 Qwen4Exp model runner does not yet wire DFlash2 speculative decoding."
+    },
+    "radixark_nvfp4_bare": {
+      "status": "ok",
+      "max_model_len": 131072,
+      "endpoint": "/v1/completions (ChatML-framed; RadixArk tokenization_qwen4.py rejects chat_template kwarg)",
+      "resident_weight_gib": 23.13,
+      "weight_load_s": 420.79,
+      "cuda_graph_gib": 0.11,
+      "kv_cache_gib": 7.27,
+      "kv_cache_tokens": 209323,
+      "max_concurrency_128k_x": 1.6,
+      "gpu_vram_used_mib": 29767,
+      "host_ram_used": "37Gi",
+      "host_ram_available": "24Gi",
+      "apc_prefix_cache_hits_delta": 0,
+      "apc_clean": true,
+      "throughput": {
+        "b1_code": {
+          "name": "b1_code",
+          "batch_size": 1,
+          "decode_tps": 167.43,
+          "e2e_tps": 160.91,
+          "per_stream_tps": 167.43,
+          "ttft_ms_p50": 67.94,
+          "ttft_ms_mean": 76.35,
+          "ttft_ms_p95": 95.08,
+          "prom_delta": {
+            "num_drafts": 0,
+            "num_draft_tokens": 0,
+            "num_accepted_tokens": 0,
+            "acceptance_rate_alpha": null,
+            "spec_alpha_pct": null,
+            "mean_accepted_length": null,
+            "per_pos_acceptance": {},
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 227
+          }
+        },
+        "b1_prose": {
+          "name": "b1_prose",
+          "batch_size": 1,
+          "decode_tps": 167.39,
+          "e2e_tps": 160.8,
+          "per_stream_tps": 167.39,
+          "ttft_ms_p50": 68.65,
+          "ttft_ms_mean": 75.82,
+          "ttft_ms_p95": 92.79,
+          "prom_delta": {
+            "num_drafts": 0,
+            "num_draft_tokens": 0,
+            "num_accepted_tokens": 0,
+            "acceptance_rate_alpha": null,
+            "spec_alpha_pct": null,
+            "mean_accepted_length": null,
+            "per_pos_acceptance": {},
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 279
+          }
+        },
+        "b4": {
+          "name": "b4",
+          "batch_size": 4,
+          "e2e_tps": 382.46,
+          "per_stream_tps": 95.62,
+          "elapsed_s": 1.339,
+          "completion_tokens": 512,
+          "prom_delta": {
+            "num_drafts": 0,
+            "num_draft_tokens": 0,
+            "num_accepted_tokens": 0,
+            "acceptance_rate_alpha": null,
+            "spec_alpha_pct": null,
+            "mean_accepted_length": null,
+            "per_pos_acceptance": {},
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 502
+          }
+        },
+        "b8": {
+          "name": "b8",
+          "batch_size": 8,
+          "e2e_tps": 680.59,
+          "per_stream_tps": 85.07,
+          "elapsed_s": 1.505,
+          "completion_tokens": 1024,
+          "prom_delta": {
+            "num_drafts": 0,
+            "num_draft_tokens": 0,
+            "num_accepted_tokens": 0,
+            "acceptance_rate_alpha": null,
+            "spec_alpha_pct": null,
+            "mean_accepted_length": null,
+            "per_pos_acceptance": {},
+            "prefix_cache_hits_delta": 0,
+            "prefix_cache_queries_delta": 1021
+          }
+        }
+      },
+      "business_regression": {
+        "passed": 8,
+        "total": 8,
+        "failed_tasks": []
+      },
+      "ple_mode": "Native Qwen4ExpPLEFp8EmbeddingMethod (FP8 quantized pinned RAM PLE ~19 GiB), FULL CUDA graphs"
+    },
+    "radixark_nvfp4_dflash2_diamond": {
+      "status": "blocked_upstream_vllm",
+      "error": "NotImplementedError: Qwen4Exp speculative decoding supports only its native MTP checkpoint and linear n-gram proposers"
+    }
+  },
+  "honest_boundaries": {
+    "transformers_5_25_1_model_type_alias": "Both Qwen4-35B-A3B-BitLoom-Gold and RadixArk/Qwen4-35B-A3B-NVFP4 ship config.json with model_type='qwen4_moe', whereas transformers 5.25.1 registers 'qwen4_exp' (qwen4_exp_text, qwen4_exp_vision). Both were served identically via zero-copy symlinked config alias (qwen4_moe* -> qwen4_exp*) with zero code mount and zero weight modification.",
+    "pinned_ple_ram_pressure_62gib_host": "Unquantized 38.15 GiB BF16 PLE failed cuMemHostAlloc (CUDA_ERROR_OUT_OF_MEMORY) on a 62 GiB host. Enabling VLLM_BITLOOM_ENGRAM_TIER=ram + VLLM_BITLOOM_ENGRAM_BITMAP_BF16=1 compressed PLE losslessly into ~29 GiB RAM and booted cleanly at 128K context, but required PIECEWISE CUDA graphs and synchronous CPU row decode (22.3 tok/s B1 / 160.2 tok/s B8 vs RadixArk FP8 PLE + FULL CUDA graphs at 167.4 tok/s B1 / 680.6 tok/s B8).",
+    "qwen4exp_dflash2_upstream_gap": "vLLM 0.35.0 Qwen4Exp raises NotImplementedError for DFlash2 speculative decoding (only native MTP and n-gram proposers are currently wired in Qwen4Exp).",
+    "radixark_chat_template_incompat": "RadixArk/Qwen4-35B-A3B-NVFP4's tokenization_qwen4.py neither defines a default chat_template nor accepts --chat-template kwarg (raising TypeError), so RadixArk NVFP4 was evaluated via identical ChatML-framed /v1/completions.",
+    "offline_kl_boundary": "Full-vocabulary BF16 teacher vs Gold vs NVFP4 KL eval for 102 GiB Qwen4-35B-A3B was not re-run in this serving window (historical dense SQNR 26.42 dB archived in benchmarks/results/2026-12-13-gold-v2-weights-inventory.md)."
+  }
+}

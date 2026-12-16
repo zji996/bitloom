@@ -1,7 +1,7 @@
 # One-command deployment templates for `vllm-bitloom` + Gemma 4 26B-A4B BitLoom Gold/Silver + MTP=2
 # and same-GPU multi-service (TTS `fit` + ASR `fill`) with exact Auto-KV sizing.
 #
-# Quick start (official precompiled image: ghcr.io/zji996/vllm-bitloom:v0.34.0):
+# Quick start (official precompiled image: ghcr.io/zji996/vllm-bitloom:v0.35.0):
 #   Single 32 GB+ GPU (SM89/SM90/SM120, TP=1 + MTP=2 + Auto-KV=fill):
 #     MODEL_DIR=/models/gemma-4-26B-A4B-it-BitLoom-Gold \
 #     ASSISTANT_DIR=/models/gemma-4-26B-A4B-it-assistant-BitLoom-Diamond \
@@ -22,12 +22,12 @@
 #       docker compose -f docker/compose.gemma4-gold.yml --profile cohosted-speech up -d
 
 x-bitloom-common: &bitloom-common
-  image: ${BITLOOM_IMAGE:-ghcr.io/zji996/vllm-bitloom:v0.34.0}
+  image: ${BITLOOM_IMAGE:-ghcr.io/zji996/vllm-bitloom:v0.35.0}
   build:
     context: ..
     dockerfile: docker/Dockerfile.vllm-bitloom
     args:
-      BASE_IMAGE: ${BASE_IMAGE:-vllm/vllm-openai:v0.34.0}
+      BASE_IMAGE: ${BASE_IMAGE:-vllm/vllm-openai:v0.35.0}
       BITLOOM_CUDA_ARCHS: ${BITLOOM_CUDA_ARCHS:-sm_80;sm_86;sm_89;sm_90;sm_120}
       BITLOOM_STRIP_CSRC: ${BITLOOM_STRIP_CSRC:-1}
   restart: unless-stopped

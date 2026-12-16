@@ -37,6 +37,13 @@ from bitloom_kernels.escape_int6 import (
     unpack_escape_int7_v2_from_gpu,
 )
 
+from bitloom_vllm._linear_bitmap_bf16 import (  # noqa: F401
+    OFFLINE_BITMAP_BF16_PARAM_SUFFIXES,
+    OfflineBitmapBf16LoadState,
+    cleanup_offline_bitmap_bf16_parameters,
+    finalize_offline_bitmap_bf16_weights,
+    register_offline_bitmap_bf16_parameters,
+)
 from bitloom_vllm._linear_lut5 import (  # noqa: F401
     OFFLINE_LUT5_PARAM_SUFFIXES,
     OfflineLut5LoadState,
@@ -645,16 +652,38 @@ def register_offline_escape_parameters(
 
 def cleanup_offline_escape_parameters(layer: Any) -> None:
     """Remove temporary offline `nn.Parameter` slots and staging state after buffer attachment."""
+    import torch  # noqa: PLC0415
+
     params = getattr(layer, "_parameters", None)
     for suffix in ALL_OFFLINE_PARAM_SUFFIXES:
+        param = None
         if isinstance(params, dict) and suffix in params:
-            del params[suffix]
+            param = params.pop(suffix)
         elif hasattr(layer, suffix):
+            param = getattr(layer, suffix, None)
             try:
                 delattr(layer, suffix)
             except AttributeError:
                 setattr(layer, suffix, None)
-    if hasattr(layer, "_bitloom_offline_state"):
+        if param is not None:
+            if hasattr(param, "weight_loader"):
+                try:
+                    delattr(param, "weight_loader")
+                except AttributeError:
+                    param.weight_loader = None
+            if isinstance(param, torch.nn.Parameter):
+                param.data = torch.empty((0,), dtype=param.dtype)
+    state: OfflineEscapeLoadState | None = getattr(layer, "_bitloom_offline_state", None)
+    if state is not None:
+        for slot in state.slots.values():
+            slot.main_plane = None
+            slot.escape_values = None
+            slot.block_escape_offsets = None
+            slot.offset_page_bases = None
+            slot.offset_local_u16 = None
+            slot.row_scale = None
+            slot.input_scale = None
+        state.slots.clear()
         delattr(layer, "_bitloom_offline_state")
 
 

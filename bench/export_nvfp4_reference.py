@@ -54,6 +54,9 @@ DEFAULT_SKIP_SUBSTRINGS: tuple[str, ...] = (
     "multi_modal_projector",
     "mtp.",
     ".mtp.",
+    "mhc_attn",
+    "mhc_ffn",
+    "loop_gate",
 )
 FP4_E2M1_MAX = 6.0
 FP8_E4M3_MAX = 448.0
@@ -123,6 +126,9 @@ def build_compressed_tensors_quant_config(
             "re:.*visual.*",
             "re:.*vision_tower.*",
             "re:.*mtp.*",
+            "re:.*mhc_attn.*",
+            "re:.*mhc_ffn.*",
+            "re:.*loop_gate.*",
         ]
     )
     return {
@@ -210,7 +216,7 @@ def _copy_aux_files(src_dir: Path, dst_dir: Path) -> None:
         "calibration_manifest.json",
     }
     for entry in sorted(src_dir.iterdir(), key=lambda p: p.name):
-        if not entry.is_file() or entry.name in skip_names:
+        if not entry.is_file() or entry.name.startswith(".") or entry.name in skip_names:
             continue
         if entry.suffix.lower() in skip_suffixes:
             continue
@@ -234,26 +240,43 @@ def run_export_nvfp4(args: argparse.Namespace) -> dict[str, Any]:
 
     torch.manual_seed(int(args.seed))
     samples, corpus_sha = _load_corpus_texts(corpus_path)
-    tokenizer = AutoTokenizer.from_pretrained(str(bf16_dir), local_files_only=True)
-    hf_cfg = AutoConfig.from_pretrained(str(bf16_dir), local_files_only=True)
+    trust_remote_code = bool(getattr(args, "trust_remote_code", True))
+    tokenizer = AutoTokenizer.from_pretrained(
+        str(bf16_dir), local_files_only=True, trust_remote_code=trust_remote_code
+    )
+    hf_cfg = AutoConfig.from_pretrained(
+        str(bf16_dir), local_files_only=True, trust_remote_code=trust_remote_code
+    )
 
     dev = torch.device(args.device)
+    device_map = getattr(args, "device_map", None)
+    load_kwargs: dict[str, Any] = {
+        "dtype": torch.bfloat16,
+        "local_files_only": True,
+        "trust_remote_code": trust_remote_code,
+        "use_kernels": False,
+    }
+    if device_map:
+        load_kwargs["device_map"] = device_map
     try:
         from transformers import AutoModelForImageTextToText  # noqa: PLC0415
 
-        model = AutoModelForImageTextToText.from_pretrained(
-            str(bf16_dir),
-            dtype=torch.bfloat16,
-            local_files_only=True,
-        )
+        model = AutoModelForImageTextToText.from_pretrained(str(bf16_dir), **load_kwargs)
     except Exception:  # noqa: BLE001
-        model = AutoModelForCausalLM.from_pretrained(
-            str(bf16_dir),
-            dtype=torch.bfloat16,
-            local_files_only=True,
-        )
-    model = model.to(dev)
+        model = AutoModelForCausalLM.from_pretrained(str(bf16_dir), **load_kwargs)
+    if not device_map:
+        model = model.to(dev)
     model.eval()
+    emb_mod = model.get_input_embeddings()
+    input_dev = (
+        emb_mod.weight.device
+        if (
+            emb_mod is not None
+            and hasattr(emb_mod, "weight")
+            and emb_mod.weight.device.type != "meta"
+        )
+        else dev
+    )
 
     # 1. Single-pass deterministic activation calibration hooks
     act_amax: dict[str, float] = {}
@@ -287,10 +310,22 @@ def run_export_nvfp4(args: argparse.Namespace) -> dict[str, Any]:
 
     from eval.gate1_ppl_kl import encode_text_with_bos  # noqa: PLC0415
 
+    # Compatibility shim: SenseNova-Loop remote code references Qwen3_5ModelOutputWithPast,
+    # which newer transformers (>=5.25) replaced with BaseModelOutputWithPast.
+    try:
+        from transformers.models.qwen3_5 import modeling_qwen3_5 as _q35_hf  # noqa: PLC0415
+
+        if not hasattr(_q35_hf, "Qwen3_5ModelOutputWithPast") and hasattr(
+            _q35_hf, "BaseModelOutputWithPast"
+        ):
+            _q35_hf.Qwen3_5ModelOutputWithPast = _q35_hf.BaseModelOutputWithPast  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001
+        pass
+
     with torch.no_grad():
         for sample in samples:
             ids = encode_text_with_bos(tokenizer, sample["text"], max_length=int(args.max_seq_len))
-            input_ids = torch.tensor([ids], dtype=torch.long, device=dev)
+            input_ids = torch.tensor([ids], dtype=torch.long, device=input_dev)
             model(input_ids=input_ids, use_cache=False)
 
     for h in hooks:
@@ -629,7 +664,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_nv.add_argument("--max-seq-len", type=int, default=1024)
     p_nv.add_argument("--seed", type=int, default=42)
     p_nv.add_argument("--device", type=str, default="cuda:0")
+    p_nv.add_argument(
+        "--device-map",
+        type=str,
+        default=None,
+        help="Optional transformers device_map (e.g. 'auto' across multiple GPUs for 9B+ models).",
+    )
     p_nv.add_argument("--max-shard-gb", type=float, default=4.5)
+    p_nv.add_argument("--trust-remote-code", action="store_true", default=True)
+    p_nv.add_argument(
+        "--no-trust-remote-code",
+        dest="trust_remote_code",
+        action="store_false",
+    )
 
     p_ep = sub.add_parser(
         "ep-plan",

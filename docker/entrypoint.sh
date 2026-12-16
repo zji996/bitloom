@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Optional fast (<30ms) startup guard asserting vLLM 0.34.0 + BitLoom overlay
+# Optional fast (<30ms) startup guard asserting vLLM 0.35.0 + BitLoom overlay
 # and prebuilt CUDA fatbin manifest integrity before launching vLLM.
 if [ "${BITLOOM_VERIFY_OVERLAY_ON_START:-1}" != "0" ]; then
   python3 /opt/bitloom/overlay/apply_vllm_bitloom_overlay.py \
-    --expected-version "${BITLOOM_EXPECTED_VLLM_VERSION:-0.34.0}" \
+    --expected-version "${BITLOOM_EXPECTED_VLLM_VERSION:-0.35.0}" \
     --verify >/dev/null
 fi
 

@@ -551,3 +551,139 @@ def test_pack_gold_qwen35_dense_with_builtin_mtp_zero_ulp_cpu() -> None:
             got_u16 = _unpack_bitmap_from_entries(entries, rec["prefix"], rows, cols, 128)
             ref_u16 = float32_to_bf16_u16(raw_arrays[rec["tensor"]])
             assert np.array_equal(got_u16, ref_u16)
+
+
+def test_sensenova_loop_and_dflash2_control_plane_passthrough_gold_and_diamond() -> None:
+    """Verify mhc_attn/mhc_ffn/loop_gate/candidate_selector passthrough in Gold & Diamond."""
+    from bitloom_packer.encoders.lut5_sel_ckpt import pack_gold_lut5_sel_checkpoint
+
+    for name in (
+        "model.language_model.layers.4.mhc_attn.weight",
+        "model.language_model.layers.4.mhc_attn.bias",
+        "model.language_model.layers.4.mhc_ffn.weight",
+        "model.language_model.layers.4.mhc_ffn.bias",
+        "model.loop_gate.logits",
+        "model.language_model.loop_gate.weight",
+        "candidate_selector.predecessor_codebook",
+        "candidate_selector.successor_codebook",
+        "candidate_selector.hidden_projection.weight",
+    ):
+        assert _is_control_plane_tensor(name), f"Expected control plane: {name}"
+
+    rng = np.random.default_rng(64832)
+    h = 128
+
+    # 1. SenseNova-Loop-9B style checkpoint under Gold (lut5_sel)
+    loop_arrays: dict[str, np.ndarray] = {
+        "model.language_model.embed_tokens.weight": (rng.standard_normal((32, h)) * 0.03).astype(
+            np.float32
+        ),
+        "lm_head.weight": (rng.standard_normal((32, h)) * 0.03).astype(np.float32),
+        "model.language_model.layers.4.self_attn.q_proj.weight": (
+            rng.standard_normal((h, h)) * 0.04
+        ).astype(np.float32),
+        # Use 24 rows (>= min_dim=16, e.g. streams=4) to ensure control-plane guard catches it,
+        # not merely the small-dimension fallback.
+        "model.language_model.layers.4.mhc_attn.weight": (
+            rng.standard_normal((24, h * 2)) * 0.02
+        ).astype(np.float32),
+        "model.language_model.layers.4.mhc_ffn.weight": (
+            rng.standard_normal((24, h * 2)) * 0.02
+        ).astype(np.float32),
+        "model.language_model.loop_gate.weight": (rng.standard_normal((24, h)) * 0.02).astype(
+            np.float32
+        ),
+    }
+
+    # 2. SenseNova-Loop-9B-DFlash2 style checkpoint under Diamond (--all-bitmap-bf16)
+    dflash_arrays: dict[str, np.ndarray] = {
+        "fc.weight": (rng.standard_normal((h, h * 5)) * 0.03).astype(np.float32),
+        "layers.0.self_attn.q_proj.weight": (rng.standard_normal((h, h)) * 0.04).astype(np.float32),
+        "candidate_selector.predecessor_codebook": (rng.standard_normal((64, 32)) * 0.02).astype(
+            np.float32
+        ),
+        "candidate_selector.successor_codebook": (rng.standard_normal((64, 32)) * 0.02).astype(
+            np.float32
+        ),
+        "candidate_selector.hidden_projection.weight": (rng.standard_normal((32, h)) * 0.02).astype(
+            np.float32
+        ),
+    }
+
+    with tempfile.TemporaryDirectory() as tmp:
+        loop_src = Path(tmp) / "loop_src"
+        loop_out = Path(tmp) / "loop_gold"
+        loop_src.mkdir()
+        write_safetensors_file(
+            loop_src / "model.safetensors",
+            loop_arrays,
+            bf16_keys={
+                "model.language_model.embed_tokens.weight",
+                "lm_head.weight",
+                "model.language_model.layers.4.self_attn.q_proj.weight",
+            },
+        )
+        (loop_src / "config.json").write_text(
+            json.dumps(
+                {
+                    "architectures": ["SenseNovaLoopForConditionalGeneration"],
+                    "model_type": "sensenova_loop",
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        loop_manifest = pack_gold_lut5_sel_checkpoint(
+            loop_src,
+            loop_out,
+            dense_group_size=32,
+            all_bitmap_bf16=False,
+            pack_embed_bitmap=True,
+            device="cpu",
+        )
+        loop_entries = {e.name: e for e in iter_safetensors_entries(loop_out)}
+        for key in (
+            "model.language_model.layers.4.mhc_attn.weight",
+            "model.language_model.layers.4.mhc_ffn.weight",
+            "model.language_model.loop_gate.weight",
+        ):
+            assert key in loop_entries, f"Expected verbatim passthrough in Gold: {key}"
+            assert loop_entries[key].dtype == "F32"
+        assert loop_manifest["summary"]["packed_dense_layers"] == 1
+        loop_qcfg = BitLoomQuantConfig.from_config_file(loop_out / "bitloom_config.json")
+        assert loop_qcfg.should_skip_layer("model.layers.4.mhc_attn") is True
+        assert loop_qcfg.should_skip_layer("model.layers.4.mhc_ffn") is True
+        assert loop_qcfg.should_skip_layer("model.loop_gate") is True
+        assert loop_qcfg.should_skip_layer("model.layers.4.self_attn.q_proj") is False
+
+        dflash_src = Path(tmp) / "dflash_src"
+        dflash_out = Path(tmp) / "dflash_diamond"
+        dflash_src.mkdir()
+        write_safetensors_file(
+            dflash_src / "model.safetensors",
+            dflash_arrays,
+            bf16_keys=set(dflash_arrays.keys()),
+        )
+        (dflash_src / "config.json").write_text(
+            json.dumps({"architectures": ["DFlash2DraftModel"], "model_type": "qwen3"}),
+            encoding="utf-8",
+        )
+
+        dflash_manifest = pack_gold_lut5_sel_checkpoint(
+            dflash_src,
+            dflash_out,
+            all_bitmap_bf16=True,
+            device="cpu",
+        )
+        dflash_entries = {e.name: e for e in iter_safetensors_entries(dflash_out)}
+        for key in (
+            "candidate_selector.predecessor_codebook",
+            "candidate_selector.successor_codebook",
+            "candidate_selector.hidden_projection.weight",
+        ):
+            assert key in dflash_entries, f"Expected verbatim passthrough in Diamond: {key}"
+            assert dflash_entries[key].dtype == "BF16"
+        assert dflash_manifest["summary"]["packed_bitmap_linear_layers"] == 2
+        dflash_qcfg = BitLoomQuantConfig.from_config_file(dflash_out / "bitloom_config.json")
+        assert dflash_qcfg.should_skip_layer("candidate_selector.hidden_projection") is True
+        assert dflash_qcfg.should_skip_layer("fc") is False

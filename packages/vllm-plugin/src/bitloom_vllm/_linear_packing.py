@@ -41,6 +41,10 @@ from bitloom_kernels.qat_mxfp4_cuda import (
 )
 from bitloom_kernels.quantize import online_pack_escape_int6
 
+from bitloom_vllm._linear_bitmap_bf16 import (
+    cleanup_offline_bitmap_bf16_parameters,
+    finalize_offline_bitmap_bf16_weights,
+)
 from bitloom_vllm._linear_lut5 import (
     attach_packed_lut5_weight,
     dequantize_lut5_linear_layer,
@@ -671,6 +675,15 @@ def _linear_process_weights_after_loading(self, layer: Any) -> None:
         self._attach_packed_qat_mxfp4_weight(layer, packed_q)
         return
 
+    bm_offline_state = getattr(layer, "_bitloom_bitmap_bf16_offline_state", None)
+    if bm_offline_state is not None and (
+        bm_offline_state.slots or getattr(layer, "bitloom_sign_mant", None) is None
+    ):
+        packed_bm = finalize_offline_bitmap_bf16_weights(layer)
+        cleanup_offline_bitmap_bf16_parameters(layer)
+        self._attach_packed_bitmap_weight(layer, packed_bm)
+        return
+
     offline_state = getattr(layer, "_bitloom_offline_state", None)
     if offline_state is not None and (
         offline_state.slots or getattr(layer, "bitloom_main_plane", None) is None
@@ -879,6 +892,7 @@ def _linear_attach_packed_bitmap_weight(
     layer: Any,
     packed: BitmapBf16GpuWeight,
 ) -> None:
+    cleanup_offline_bitmap_bf16_parameters(layer)
     sm = packed.sign_mant.contiguous()
     bm = packed.exp_bitmap.contiguous()
     ed = packed.exp_dict.contiguous()

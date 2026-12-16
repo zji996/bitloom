@@ -429,40 +429,55 @@ def test_build_fatbin_cache_dry_run_cli_and_subsetting(tmp_path: Path) -> None:
 
 
 def test_checked_in_vllm_bitloom_patch_and_manifest_integrity() -> None:
-    patch_path = _REPO_ROOT / "docker" / "patches" / "vllm-bitloom-v0.34.0.patch"
+    patch_path = _REPO_ROOT / "docker" / "patches" / "vllm-bitloom-v0.35.0.patch"
     manifest_path = _REPO_ROOT / "docker" / "patches" / "vllm-bitloom-manifest.json"
     assert patch_path.is_file()
     assert manifest_path.is_file()
 
     patch_bytes = patch_path.read_bytes()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["base_vllm_version"] == "0.34.0"
-    assert manifest["file_count"] == 19
+    assert manifest["base_vllm_version"] == "0.35.0"
+    assert manifest["file_count"] == 27
     assert manifest["patch_sha256"] == hashlib.sha256(patch_bytes).hexdigest()
 
     parsed = overlay.parse_unified_diff(patch_bytes.decode("utf-8"))
-    assert len(parsed) == 19
+    assert len(parsed) == 27
     paths = [fp.rel_path for fp in parsed]
     assert paths == [entry["path"] for entry in manifest["files"]]
+    new_files = {fp.rel_path for fp in parsed if fp.is_new_file}
+    assert new_files == {
+        "vllm/model_executor/kernels/mhc/sensenova_loop.py",
+        "vllm/model_executor/layers/sensenova_loop_mhc.py",
+        "vllm/model_executor/models/sensenova_loop.py",
+        "vllm/transformers_utils/configs/sensenova_loop.py",
+    }
     for rel_path in paths:
         assert rel_path.startswith("vllm/")
         assert rel_path.endswith(".py")
 
     required_surgical_files = {
         "vllm/config/engram.py",
+        "vllm/model_executor/kernels/mhc/sensenova_loop.py",
         "vllm/model_executor/layers/logits_processor.py",
         "vllm/model_executor/layers/quantization/__init__.py",
+        "vllm/model_executor/layers/sensenova_loop_mhc.py",
         "vllm/model_executor/layers/vocab_parallel_embedding.py",
+        "vllm/model_executor/models/config.py",
         "vllm/model_executor/models/gemma4.py",
         "vllm/model_executor/models/gemma4_mtp.py",
         "vllm/model_executor/models/qwen3_5.py",
         "vllm/model_executor/models/registry.py",
+        "vllm/model_executor/models/sensenova_loop.py",
         "vllm/models/deepseek_v41/common/engram.py",
         "vllm/models/qwen3_5/nvidia/model.py",
         "vllm/models/qwen4_exp/nvidia/model.py",
         "vllm/models/qwen4_exp/nvidia/ngram_embedding.py",
+        "vllm/transformers_utils/config.py",
+        "vllm/transformers_utils/configs/__init__.py",
+        "vllm/transformers_utils/configs/sensenova_loop.py",
         "vllm/v1/worker/extensible_kv_cache.py",
         "vllm/v1/worker/gpu/sample/prompt_logprob.py",
+        "vllm/v1/worker/gpu/spec_decode/eagle/eagle3_utils.py",
         "vllm/v1/worker/gpu/spec_decode/gemma4/speculator.py",
         "vllm/v1/worker/gpu_worker.py",
     }
@@ -482,22 +497,26 @@ def test_overlay_version_assertion_pure_python_guard_and_apply_cycle(tmp_path: P
     vllm_dir = tmp_path / "site-packages" / "vllm"
     (vllm_dir / "v1" / "worker").mkdir(parents=True)
     (vllm_dir / "__init__.py").write_text("", encoding="utf-8")
-    (vllm_dir / "_version.py").write_text("__version__ = version = '0.35.0'\n", encoding="utf-8")
+    (vllm_dir / "_version.py").write_text("__version__ = version = '0.36.0'\n", encoding="utf-8")
 
     with pytest.raises(RuntimeError, match="vLLM version mismatch"):
-        overlay.assert_vllm_version(vllm_dir, expected_version="0.34.0")
+        overlay.assert_vllm_version(vllm_dir, expected_version="0.35.0")
 
     (vllm_dir / "_version.py").write_text(
-        "__version__ = version = '0.34.0+cu130'\n", encoding="utf-8"
+        "__version__ = version = '0.35.0+cu132'\n", encoding="utf-8"
     )
-    assert overlay.assert_vllm_version(vllm_dir, expected_version="0.34.0") == "0.34.0+cu130"
+    assert overlay.assert_vllm_version(vllm_dir, expected_version="0.35.0") == "0.35.0+cu132"
 
-    # Synthetic patch apply + idempotency + verify + tamper detection
+    # Synthetic patch apply (modified + newly added file) + idempotency + verify + tamper detection
     target_rel = "vllm/v1/worker/sample_hook.py"
     target_file = vllm_dir / "v1" / "worker" / "sample_hook.py"
     orig_text = "def compute(x):\n    return x + 1\n"
     patched_text = "def compute(x):\n    # bitloom surgical hook\n    return x + 2\n"
     target_file.write_text(orig_text, encoding="utf-8")
+
+    added_rel = "vllm/model_executor/models/sample_new_model.py"
+    added_file = vllm_dir / "model_executor" / "models" / "sample_new_model.py"
+    added_text = "VALUE = 42\n"
 
     patch_file = tmp_path / "synthetic.patch"
     patch_file.write_text(
@@ -511,6 +530,12 @@ def test_overlay_version_assertion_pure_python_guard_and_apply_cycle(tmp_path: P
                 "-    return x + 1",
                 "+    # bitloom surgical hook",
                 "+    return x + 2",
+                f"diff --git a/{added_rel} b/{added_rel}",
+                "new file mode 100644",
+                "--- /dev/null",
+                f"+++ b/{added_rel}",
+                "@@ -0,0 +1 @@",
+                "+VALUE = 42",
                 "",
             ]
         ),
@@ -521,13 +546,19 @@ def test_overlay_version_assertion_pure_python_guard_and_apply_cycle(tmp_path: P
         json.dumps(
             {
                 "schema_version": 1,
-                "base_vllm_version": "0.34.0",
+                "base_vllm_version": "0.35.0",
                 "files": [
                     {
                         "path": target_rel,
                         "base_sha256": hashlib.sha256(orig_text.encode()).hexdigest(),
                         "patched_sha256": hashlib.sha256(patched_text.encode()).hexdigest(),
-                    }
+                    },
+                    {
+                        "path": added_rel,
+                        "is_new_file": True,
+                        "base_sha256": None,
+                        "patched_sha256": hashlib.sha256(added_text.encode()).hexdigest(),
+                    },
                 ],
             }
         ),
@@ -541,7 +572,9 @@ def test_overlay_version_assertion_pure_python_guard_and_apply_cycle(tmp_path: P
         dry_run=True,
     )
     assert dry["files"][0]["status"] == "would_patch"
+    assert dry["files"][1]["status"] == "would_create"
     assert target_file.read_text(encoding="utf-8") == orig_text
+    assert not added_file.exists()
 
     applied = overlay.apply_overlay(
         vllm_pkg_dir=vllm_dir,
@@ -549,7 +582,9 @@ def test_overlay_version_assertion_pure_python_guard_and_apply_cycle(tmp_path: P
         manifest_path=manifest_file,
     )
     assert applied["files"][0]["status"] == "patched"
+    assert applied["files"][1]["status"] == "created"
     assert target_file.read_text(encoding="utf-8") == patched_text
+    assert added_file.read_text(encoding="utf-8") == added_text
 
     # Re-applying is strictly idempotent.
     reapplied = overlay.apply_overlay(
@@ -558,6 +593,7 @@ def test_overlay_version_assertion_pure_python_guard_and_apply_cycle(tmp_path: P
         manifest_path=manifest_file,
     )
     assert reapplied["files"][0]["status"] == "already_applied"
+    assert reapplied["files"][1]["status"] == "already_applied"
 
     verified = overlay.verify_overlay(vllm_pkg_dir=vllm_dir, manifest_path=manifest_file)
     assert verified["verified"] is True
@@ -580,7 +616,7 @@ def test_dockerfile_multistage_open_core_and_sanitized() -> None:
     assert entrypoint.is_file()
 
     text = dockerfile.read_text(encoding="utf-8")
-    assert "ARG BASE_IMAGE=vllm/vllm-openai:v0.34.0" in text
+    assert "ARG BASE_IMAGE=vllm/vllm-openai:v0.35.0" in text
     assert "FROM ${BASE_IMAGE} AS builder" in text
     assert "FROM ${BASE_IMAGE} AS runtime-base" in text
     assert "FROM runtime-csrc-${BITLOOM_STRIP_CSRC} AS runtime" in text
@@ -615,7 +651,7 @@ def test_compose_templates_and_readme_cover_all_deployments() -> None:
 
     compose_text = compose_path.read_text(encoding="utf-8")
     for required_token in (
-        "ghcr.io/zji996/vllm-bitloom:v0.34.0",
+        "ghcr.io/zji996/vllm-bitloom:v0.35.0",
         'profiles: ["single-gpu"]',
         'profiles: ["dual-gpu-tp2"]',
         'profiles: ["dual-gpu-ep2"]',
@@ -641,7 +677,7 @@ def test_compose_templates_and_readme_cover_all_deployments() -> None:
 
     readme_text = readme_path.read_text(encoding="utf-8")
     for section_token in (
-        "ghcr.io/zji996/vllm-bitloom:v0.34.0",
+        "ghcr.io/zji996/vllm-bitloom:v0.35.0",
         "Dockerfile.vllm-bitloom",
         "BITLOOM_STRIP_CSRC",
         "BITLOOM_PREBUILT_KERNELS_DIR",
@@ -666,7 +702,7 @@ def test_compose_templates_and_readme_cover_all_deployments() -> None:
         "docker/compose.gemma4-gold.yml",
         "docker/README.md",
         "docker/patches/vllm-bitloom-manifest.json",
-        "docker/patches/vllm-bitloom-v0.34.0.patch",
+        "docker/patches/vllm-bitloom-v0.35.0.patch",
     ]
     _, violations = sanitizer.scan_repo(_REPO_ROOT, rel_paths=files_to_scan)
     assert violations == [], f"Sanitization violations found: {violations}"
@@ -693,9 +729,9 @@ def test_publish_ghcr_script_dry_run_and_argument_validation(tmp_path: Path) -> 
             "--owner",
             "BitLoom-Org",
             "--tag",
-            "v0.34.0",
+            "v0.35.0",
             "--source-image",
-            "bitloom/vllm-bitloom:v0.34.0",
+            "bitloom/vllm-bitloom:v0.35.0",
             "--also-latest",
             "--dry-run",
         ],
@@ -704,7 +740,7 @@ def test_publish_ghcr_script_dry_run_and_argument_validation(tmp_path: Path) -> 
         text=True,
     )
     assert "DRY-RUN PLAN" in dry.stdout
-    assert "ghcr.io/bitloom-org/vllm-bitloom:v0.34.0" in dry.stdout
+    assert "ghcr.io/bitloom-org/vllm-bitloom:v0.35.0" in dry.stdout
     assert "ghcr.io/bitloom-org/vllm-bitloom:latest" in dry.stdout
     assert "zero-csrc" in dry.stdout
     assert "7-ext (30 ops)" in dry.stdout
@@ -730,7 +766,7 @@ def test_publish_ghcr_script_dry_run_and_argument_validation(tmp_path: Path) -> 
         text=True,
         env=env_with_owner,
     )
-    assert "ghcr.io/demo-user/vllm-bitloom:v0.34.0" in dry_env.stdout
+    assert "ghcr.io/demo-user/vllm-bitloom:v0.35.0" in dry_env.stdout
     assert ":latest" not in dry_env.stdout
 
     # Dynamic fallback to `gh api user -q .login` when `--owner` and `GHCR_OWNER` are omitted.
@@ -746,7 +782,7 @@ def test_publish_ghcr_script_dry_run_and_argument_validation(tmp_path: Path) -> 
         text=True,
         env={"PATH": f"{fake_bin}:/usr/bin:/bin"},
     )
-    assert "ghcr.io/dynamic-owner/vllm-bitloom:v0.34.0" in dry_gh.stdout
+    assert "ghcr.io/dynamic-owner/vllm-bitloom:v0.35.0" in dry_gh.stdout
 
     # Missing owner when `gh` is absent fails with an actionable error.
     no_gh_dir = tmp_path / "empty_bin"

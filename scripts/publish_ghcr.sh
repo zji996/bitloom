@@ -9,9 +9,9 @@
 #   3. Checks `ghcr.io` authentication and `gh` `write:packages` scope, providing exact one-step login commands.
 set -euo pipefail
 
-SOURCE_IMAGE="bitloom/vllm-bitloom:v0.34.0"
+SOURCE_IMAGE="bitloom/vllm-bitloom:v0.35.0"
 IMAGE_NAME="vllm-bitloom"
-TAG="v0.34.0"
+TAG="v0.35.0"
 OWNER="${GHCR_OWNER:-}"
 ALSO_LATEST=0
 DRY_RUN=0
@@ -26,8 +26,8 @@ Options:
   --owner <owner>          GHCR namespace (GitHub user or org). Defaults to $GHCR_OWNER
                            or `gh api user -q .login` if authenticated.
   --image-name <name>      Target repository name under ghcr.io/<owner>/ (default: vllm-bitloom).
-  --tag <tag>              Target image tag on GHCR (default: v0.34.0).
-  --source-image <image>   Local source Docker image (default: bitloom/vllm-bitloom:v0.34.0).
+  --tag <tag>              Target image tag on GHCR (default: v0.35.0).
+  --source-image <image>   Local source Docker image (default: bitloom/vllm-bitloom:v0.35.0).
   --also-latest            Also tag and push `ghcr.io/<owner>/<image-name>:latest`.
   --dry-run                Validate inputs and print audit/auth/push plan without calling Docker push.
   -h, --help               Show this help message and exit.
@@ -161,7 +161,7 @@ audit_zero_csrc_image() {
 
   # 2. Scan live container filesystem for BitLoom csrc paths, proprietary CUDA/C++ sources, and fatbin manifest.
   local fs_audit_output
-  fs_audit_output="$(docker run --rm --entrypoint sh "$img" -c '
+  fs_audit_output="$(docker run --rm -e NVIDIA_VISIBLE_DEVICES=void --entrypoint sh "$img" -c '
     set -eu
     leaked="$(find / \
       \( -path /proc -o -path /sys -o -path /dev \) -prune -o \

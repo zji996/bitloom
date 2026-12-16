@@ -272,6 +272,8 @@ def _is_control_plane_tensor(name: str) -> bool:
     - ``router``
     - ``*hyper_connection*`` (``attn_hyper_connection``, ``mlp_hyper_connection``,
       ``hyper_connection_mixer``)
+    - ``mhc_attn``, ``mhc_ffn``, ``loop_gate`` (SenseNova-Loop mHC routers / loop gate)
+    - ``candidate_selector`` (DFlash2 codebooks & ``hidden_projection``)
     - ``*.indexer.*``
     - ``*.mlp.gate.weight``, ``*.mlp.gate.wg.weight``, and ``*.shared_expert_gate.weight``
       (never ``gate_proj`` / ``gate_and_up_proj``)
@@ -284,6 +286,8 @@ def _is_control_plane_tensor(name: str) -> bool:
     if "router" in part_set:
         return True
     if "hyper_connection" in lower:
+        return True
+    if {"mhc_attn", "mhc_ffn", "loop_gate", "candidate_selector"} & part_set:
         return True
     if "indexer" in part_set or "conv1d" in part_set:
         return True
@@ -305,6 +309,9 @@ def _control_plane_skip_hint(name: str) -> str | None:
     parts = lower.split(".")
     if "hyper_connection" in lower:
         return "hyper_connection"
+    for token in ("mhc_attn", "mhc_ffn", "loop_gate", "candidate_selector"):
+        if token in parts:
+            return token
     if "indexer" in parts:
         return "indexer"
     if len(parts) >= 3 and parts[-1] == "weight" and parts[-2] == "wg" and parts[-3] == "gate":

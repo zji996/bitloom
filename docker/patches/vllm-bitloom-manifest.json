@@ -1,146 +1,206 @@
 {
   "schema_version": 1,
-  "base_vllm_version": "0.34.0",
-  "base_ref": "v0.34.0",
-  "fork_commit_short": "7b498ae",
-  "patch_file": "vllm-bitloom-v0.34.0.patch",
-  "patch_sha256": "4c6ad4f9c62ceaed542032748d72341b5266e6d34169ac1c71efbb59fdf445c5",
-  "file_count": 19,
-  "total_added_lines": 611,
+  "base_vllm_version": "0.35.0",
+  "base_ref": "v0.35.0",
+  "fork_commit_short": "18281da",
+  "patch_file": "vllm-bitloom-v0.35.0.patch",
+  "patch_sha256": "a364c1d1bf89c0d0b56d888f68b68fc0fa6bec2c2ed783a5e85a768c1432ed16",
+  "file_count": 27,
+  "total_added_lines": 1439,
   "total_removed_lines": 81,
   "files": [
     {
       "path": "vllm/config/engram.py",
-      "added_lines": 55,
+      "added_lines": 57,
       "removed_lines": 11,
-      "base_sha256": "86bd0c8a98678dcf270b5257b1bf9b6ecd3886c7c9d8d10e55793033b4fa351c",
-      "patched_sha256": "fc32b04560d2e2a9c2703501bd6ad3afa6f5fa8fdc3a4af7b9bf142d2ba5f3e8"
+      "base_sha256": "7b3b84ce3e730374ad265c9a7a7cda9014228b6e993315e9d2974b4e7a6b70d4",
+      "patched_sha256": "6d3fe97ad2cc85fe5386e37c24bc24207e87e9231ac4ac1f37e298ec4dbee987"
+    },
+    {
+      "path": "vllm/model_executor/kernels/mhc/sensenova_loop.py",
+      "added_lines": 262,
+      "removed_lines": 0,
+      "base_sha256": null,
+      "patched_sha256": "7ea490362cceb6c5d5b9595110c4ca5fbb17adc6f084de58688eb614ae48cf14",
+      "is_new_file": true
     },
     {
       "path": "vllm/model_executor/layers/fused_moe/routed_experts.py",
       "added_lines": 7,
       "removed_lines": 0,
-      "base_sha256": "bc9875385ee6c39fb80ead5c19b1ffb8f72f739c8d692cd1b1703c1e7c5fb1b6",
-      "patched_sha256": "bc6ef3cd163c701edfc4786b7b0690d1dc40430250156576abae738fd37d2434"
+      "base_sha256": "2e1dac4261bd987e86dcfd21f35ef9bb3a9ffe6be3c104ca32cf371cf1a25330",
+      "patched_sha256": "5136ea2c42cedfd8ee157bbe7ce7e9563f2f9a531326728a75b3dd78e4ad0c76"
     },
     {
       "path": "vllm/model_executor/layers/logits_processor.py",
-      "added_lines": 15,
-      "removed_lines": 3,
-      "base_sha256": "052ed891ef61aa060fc660822995065369cc2ec17bae7352311fe0ce48a141eb",
-      "patched_sha256": "dee3450c255ab852b3d0ec7c3f74636d479e0ff729479a6e80493bf061366d5b"
+      "added_lines": 9,
+      "removed_lines": 0,
+      "base_sha256": "4bc7741ec90326792f47841c06f476b9d786301cd5cf85aa5ef8f5bc1ade65bc",
+      "patched_sha256": "9b20feda7ec96d50e128faa0898bcfe423a575226ca72cb107455155d5260e5f"
     },
     {
       "path": "vllm/model_executor/layers/quantization/__init__.py",
       "added_lines": 35,
       "removed_lines": 0,
-      "base_sha256": "68808e07825249c14b8a38e7b102ef42ef3fb5fa8e52acb386a84fcec8173342",
-      "patched_sha256": "1e40b0169845feb3f79e34280e5b1a7174e582281114132d2b74753a7e6fa846"
+      "base_sha256": "94c605123de23a038392239304d3a2a40db0cb45c03f87a801fcfaa91240386e",
+      "patched_sha256": "5279611acb1f9e16897c3130a48559c4c03c7e71dfe5419cc198bcad93496233"
+    },
+    {
+      "path": "vllm/model_executor/layers/sensenova_loop_mhc.py",
+      "added_lines": 80,
+      "removed_lines": 0,
+      "base_sha256": null,
+      "patched_sha256": "85b071aec8e6e9e80db3e260612e974f490c8f9628952c38b6423cc7c54837de",
+      "is_new_file": true
     },
     {
       "path": "vllm/model_executor/layers/vocab_parallel_embedding.py",
       "added_lines": 12,
       "removed_lines": 1,
-      "base_sha256": "0e3ca8f24d9d274edfb76a2ca66f7ee63bb92309fc8c6a11e31761685306d2b5",
-      "patched_sha256": "2af67ef7926625977e9c163ceaca252000ffe3806a92c3be4335ffa6b9065797"
+      "base_sha256": "0501f71ac962c44bfb20bd1eb6b631e1321dfa53f4f5b2c10bd6dbab3af55545",
+      "patched_sha256": "737dc3e3b5aba9d3c41569e46e7e321f46f7f9633398e30e96d6ee379dc56b5c"
+    },
+    {
+      "path": "vllm/model_executor/models/config.py",
+      "added_lines": 31,
+      "removed_lines": 0,
+      "base_sha256": "57ebbf218f4115602a9b84a9e26dbf343ea1b8ebb76b1ae69d98b4e86868d528",
+      "patched_sha256": "563eb41423c267f68ec9e455458a1b34f17bbbd32513d9a66d2619062c39c375"
     },
     {
       "path": "vllm/model_executor/models/gemma4.py",
       "added_lines": 173,
       "removed_lines": 25,
-      "base_sha256": "82b09aa225443b5f705a43fe6a6a94d6c5591289d033522bf933c0ca018015d6",
-      "patched_sha256": "54b94c79730bc78c4b70342bbc5c55b76c2dcfea2042064c63801ec6ae0077f7"
+      "base_sha256": "e8b2ff4205d896280af469b033843af729483f6f5e23744c99329536c16094b4",
+      "patched_sha256": "5d2da31d89364c9bc74e6ee2aa2c6e3acbcd9f5ec52e8ba75fd396889339c2e4"
     },
     {
       "path": "vllm/model_executor/models/gemma4_mm.py",
       "added_lines": 8,
       "removed_lines": 0,
-      "base_sha256": "8a33ce0d10a7ab55404d5b491cd10f75e5b1cfa3fd2aefb207e474f7e6992136",
-      "patched_sha256": "87020745e21bf2f299ce35e3b8708cfcb4636e9775b613c65b369da92e59dfdf"
+      "base_sha256": "bf24a2cdb0545e82e46841ffa7ef64120e2960bb8579d4def26c93b35f33388a",
+      "patched_sha256": "d3e72071eb69433fda2cd876220252c5ada7053f52c382719083bf482db84b8d"
     },
     {
       "path": "vllm/model_executor/models/gemma4_mtp.py",
       "added_lines": 8,
       "removed_lines": 2,
-      "base_sha256": "1ceb5c31c6b47b0778fec0e0f2132a852deb0df9398ecd29614666e49e076cc6",
-      "patched_sha256": "60ac3887f19d922cd73c2e07598ceef0d105242fb6553009929dacacac8b93a3"
+      "base_sha256": "516d3e1fa3d2d0cad1c65d3244ac5b204589e2a4e5ff0e407cd2243cbb49e5dd",
+      "patched_sha256": "4a02b13b23ce964c8c9e7f54998a8a5d9c5c0db7afcfac4a2099a436440048a7"
     },
     {
       "path": "vllm/model_executor/models/qwen3_5.py",
       "added_lines": 2,
       "removed_lines": 0,
-      "base_sha256": "f9f370f7b4988bd917c1dad4a4d6939e74c5fe4f5b7cea9cedfcf4c2a5637afe",
-      "patched_sha256": "41dbeb618ff3e215e23e7b674e06974fa9b5868f1967d3e2d9c183e48fa628e4"
+      "base_sha256": "62136674b755c0417e203a371ab8ea22f03c2e6ae4911b35501da1c667d7d2fe",
+      "patched_sha256": "df905bce3d47d069b0fe393b6652c1374bc7f033d8be08d7004baae10c2ee122"
     },
     {
       "path": "vllm/model_executor/models/registry.py",
-      "added_lines": 8,
+      "added_lines": 12,
       "removed_lines": 0,
-      "base_sha256": "20cbb707bc35751fc9cf98ee950c898fe4cf10324afb6749c9ef2de70ed672f9",
-      "patched_sha256": "a2df38adf6915167220c6a43903fa3052f30533af36123fcc02999616a605b84"
+      "base_sha256": "cbe7bccf7d1841c6e870fb15a06e604073878052b99dfb1dfa31b35644d34369",
+      "patched_sha256": "b1e97a85070b7fee300f389cfbe7b7522c720647455778b5ef2b817f5d578f97"
+    },
+    {
+      "path": "vllm/model_executor/models/sensenova_loop.py",
+      "added_lines": 335,
+      "removed_lines": 0,
+      "base_sha256": null,
+      "patched_sha256": "04b162d90596bfe6f2820db84288f0b8dcd0c96cf78d6e330cfabd6e3123e208",
+      "is_new_file": true
     },
     {
       "path": "vllm/model_executor/models/utils.py",
       "added_lines": 6,
       "removed_lines": 1,
-      "base_sha256": "9b7418ae50f752c03f14f79c242284223afea3369a125ecafd2184c58860b06f",
-      "patched_sha256": "8d1dccb73ea82cdbdb6259efc5a4fb902401af20ed74ff866ea0d681c4858a90"
+      "base_sha256": "9e3bd641d3e63451b432ce47759118c434bd3043efa05ce59aa5c4cb3af15b47",
+      "patched_sha256": "285ee87791fb9631df544958e0344b9b1d4eab5d99647dc0fa973a6ad7a6ee4e"
     },
     {
       "path": "vllm/models/deepseek_v41/common/engram.py",
       "added_lines": 54,
       "removed_lines": 2,
-      "base_sha256": "9a35baf05fd869e9f757ff88a541101d42612ed90f01cf08cb3d0a6b09c6a270",
-      "patched_sha256": "393cabbe0ddadeeb9d642feb0a56d80b715974893e3c47d7ca70d5449c110c26"
+      "base_sha256": "a5820d13649dcd55509e1eab1229a36000d40e9a842f03564fff4af3c4140f5e",
+      "patched_sha256": "f74a114ae69da474555071844ad13f2b633afefa8b3e958b1fcd7401031aa4f9"
     },
     {
       "path": "vllm/models/qwen3_5/nvidia/model.py",
       "added_lines": 2,
       "removed_lines": 0,
-      "base_sha256": "f8d7b28f416907e9c6a93440754b9ce01aed655a884b389e00082d3d78740f31",
-      "patched_sha256": "01739fb49bc8d1de2047a974894f81af904505e17050ad2016562a70a847e2d7"
+      "base_sha256": "da6fa894ff8f7c62cec3b94e344934bab6349ca24b294402dc48cff6326b4fb6",
+      "patched_sha256": "e86997c3ac1b28f75d43f65942f9c2a6c9d1f21d0d694cd1301a6641a2317fff"
     },
     {
       "path": "vllm/models/qwen4_exp/nvidia/model.py",
-      "added_lines": 6,
+      "added_lines": 5,
       "removed_lines": 2,
-      "base_sha256": "8b241c75e38b33c1b82f93e9b925a468272d193abfe898d397132fb31c4f768c",
-      "patched_sha256": "150d67e5d33bbd594da692059cb7f94b5d0081361bfc9f0e842c6a63bc8ab931"
+      "base_sha256": "2260e898d1960a8f71bc30d0a810ac3bdedb23bab478d89a21fc5e9e2e61526a",
+      "patched_sha256": "03b69ab458a1f8d311f6925141ad575060f96d082501ce3ea06be77946d3c061"
     },
     {
       "path": "vllm/models/qwen4_exp/nvidia/ngram_embedding.py",
-      "added_lines": 19,
+      "added_lines": 24,
       "removed_lines": 1,
-      "base_sha256": "ff487547c74bef0cc2d0e69a4bdaad41fc4ed14e49b585aac6473a3165c2c833",
-      "patched_sha256": "60d0af38d112f22b06dc8b713b4f2d9a9a141d34611cd311101073f99250b2ff"
+      "base_sha256": "6360378fd24f19676b0b1cd8d0216b5843e85527de6a71e70a27bcebe679725f",
+      "patched_sha256": "32356f98f45d864586cab4978704656561a7bbcb3665ba5cf2fba34b3a1d05da"
+    },
+    {
+      "path": "vllm/transformers_utils/config.py",
+      "added_lines": 1,
+      "removed_lines": 0,
+      "base_sha256": "36e3e49083566326f1a7bcbe6e57d0176d8a8bfa02d46cfbfba1a674ba2502bc",
+      "patched_sha256": "675a759e814f0d9cd0b6df7b4ff30d7cec18d6ee4d95f5e139ab2a1d0bc1bae5"
+    },
+    {
+      "path": "vllm/transformers_utils/configs/__init__.py",
+      "added_lines": 2,
+      "removed_lines": 0,
+      "base_sha256": "c8aa92c69cd6b48cec8f961992f9a4fe93b6be239e0a8f6ace9d2783ecfd5aab",
+      "patched_sha256": "1c14b3db7af7fe468b6761c043514b4327e330a02d8d8c52ca46bbd35cf070ca"
+    },
+    {
+      "path": "vllm/transformers_utils/configs/sensenova_loop.py",
+      "added_lines": 93,
+      "removed_lines": 0,
+      "base_sha256": null,
+      "patched_sha256": "237fae6ebaf21e1b9e996f97224e3a30601963ca90a845b97e2b9063c58d8d3c",
+      "is_new_file": true
     },
     {
       "path": "vllm/v1/worker/extensible_kv_cache.py",
       "added_lines": 76,
       "removed_lines": 2,
-      "base_sha256": "d91d6cee59278c57c191c934356ad9e249422a639683d50814a0a93bf246524d",
-      "patched_sha256": "f2e8ab7162eb55e71c7eafb3bbfa99fbf887c08b3785991fff54a2ddc70b0333"
+      "base_sha256": "71d2d3303c95ac54dfc462f5f5ed008ad4425f98f19a26a4d1f60c8093174b83",
+      "patched_sha256": "e8a2e868a30ff7337cfd38fa126bb4bc94c4524c674cf483391c5f5841ff389e"
     },
     {
       "path": "vllm/v1/worker/gpu/sample/prompt_logprob.py",
       "added_lines": 18,
       "removed_lines": 4,
-      "base_sha256": "f83ce3ab693e5f3ee8216821aec7c8c82b76a8b00358c5d7466e9b85c3197fd7",
-      "patched_sha256": "322b38454c2fdccd7838e56ea07c9535b69d9619d5c3549abb20689167b9e355"
+      "base_sha256": "036b982086001ce26478275975e00553dcd4907505b50f1e3b58bdd1c8bd1f1f",
+      "patched_sha256": "b345785181a54d73039fcfe7a8d01b0e20f26ce616f4d8a3394bc20995a8757b"
+    },
+    {
+      "path": "vllm/v1/worker/gpu/spec_decode/eagle/eagle3_utils.py",
+      "added_lines": 11,
+      "removed_lines": 0,
+      "base_sha256": "5a4e56df6bf9cfd9b5706f6bef5016076fb2817d622a304f1350debb9e8338b1",
+      "patched_sha256": "b9cbf1a5736cd74aee5ce8c8a5af21ac3151b54291e9f0c460f04487147f3755"
     },
     {
       "path": "vllm/v1/worker/gpu/spec_decode/gemma4/speculator.py",
-      "added_lines": 10,
+      "added_lines": 11,
       "removed_lines": 0,
-      "base_sha256": "a9e55c9db82b75bb2e21b798b8c21cd256d9e447d5c3a85ca812508b101ab7eb",
-      "patched_sha256": "2d0ef0995bb701e05bcbbdfc4a242f851f7e3004c272dd76d062cde451d0a739"
+      "base_sha256": "5e87bf7cc46ff0bd1b81d1be67e99b996f4d3c42a976f192082a30f4cfe8c72b",
+      "patched_sha256": "63e32193dd5998dd1848c1bff1e2ed2f7a0783237050ec129a88a8f9ac68f984"
     },
     {
       "path": "vllm/v1/worker/gpu_worker.py",
-      "added_lines": 97,
-      "removed_lines": 27,
-      "base_sha256": "f165f890363726a8b1c4b1baed44fd01639894d3266571517aea1dca475cccea",
-      "patched_sha256": "f46e91f7b80ac0efe080310053a02ec3f8bfb8a92579bdc226501c3fde1f09ee"
+      "added_lines": 105,
+      "removed_lines": 30,
+      "base_sha256": "9dd2f01600643b2d2fbde827113539787998082c7981b2c5aef32fc0a96c159a",
+      "patched_sha256": "770a58a1e87e4bd630f997d1969c361c9c23919fabc9a3724599c71528768822"
     }
   ]
 }

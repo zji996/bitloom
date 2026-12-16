@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Apply and verify the 11-file pure-Python `vllm-bitloom` surgical overlay.
+"""Apply and verify the pure-Python `vllm-bitloom` surgical overlay.
 
 Enforces ADR-0004 structural boundaries (zero C++/CUDA changes, pure Python only)
 and asserts the target `vllm` installation matches the expected base version
-(`0.34.0`) before patching or verifying.
+(`0.35.0`) before patching or verifying.
 
 Zero external binary dependencies (`patch` / `git` are NOT required at runtime or
-inside Docker containers): unified diff application and SHA-256 verification are
-implemented in standard-library Python.
+inside Docker containers): unified diff application (both modified and newly
+added pure-Python files) and SHA-256 verification are implemented in
+standard-library Python.
 """
 
 from __future__ import annotations
@@ -27,8 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-EXPECTED_VLLM_VERSION = "0.34.0"
-DEFAULT_PATCH_PATH = Path(__file__).resolve().parent / "patches" / "vllm-bitloom-v0.34.0.patch"
+EXPECTED_VLLM_VERSION = "0.35.0"
+DEFAULT_PATCH_PATH = Path(__file__).resolve().parent / "patches" / "vllm-bitloom-v0.35.0.patch"
 DEFAULT_MANIFEST_PATH = Path(__file__).resolve().parent / "patches" / "vllm-bitloom-manifest.json"
 SENTINEL_FILENAME = "_bitloom_overlay.json"
 
@@ -45,10 +46,18 @@ _BASE_RELEASE_RE = re.compile(r"^\s*(\d+\.\d+\.\d+)(?:[.+_-]|$)")
 # Minimal high-signal surgical markers checked on top of SHA-256 verification.
 SURGICAL_MARKERS: dict[str, tuple[str, ...]] = {
     "vllm/model_executor/layers/quantization/__init__.py": ('"bitloom"', "BitLoomQuantConfig"),
-    "vllm/model_executor/layers/logits_processor.py": (
-        "logits.div_(self.soft_cap).tanh_().mul_(self.soft_cap)",
-    ),
+    "vllm/model_executor/layers/logits_processor.py": ('getattr(lm_head, "weight", None) is None',),
     "vllm/model_executor/layers/vocab_parallel_embedding.py": ("def get_weight_or_dequantize",),
+    "vllm/model_executor/models/registry.py": (
+        "Qwen4MoeForCausalLM",
+        "SenseNovaLoopForConditionalGeneration",
+    ),
+    "vllm/model_executor/models/sensenova_loop.py": (
+        "SenseNovaLoopForConditionalGeneration",
+        "SupportsEagle3",
+        "FINAL_POSTNORM_AUX_LAYER",
+    ),
+    "vllm/v1/worker/gpu/spec_decode/eagle/eagle3_utils.py": ("final_postnorm",),
     "vllm/v1/worker/gpu/sample/prompt_logprob.py": ("_resolve_prompt_logprob_chunk_size",),
     "vllm/v1/worker/extensible_kv_cache.py": ("auto_kv",),
     "vllm/v1/worker/gpu_worker.py": ("_acquire_auto_kv_lock", "get_auto_kv_config"),
@@ -68,6 +77,7 @@ class DiffHunk:
 class FilePatch:
     rel_path: str
     hunks: tuple[DiffHunk, ...]
+    is_new_file: bool = False
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -183,8 +193,12 @@ def parse_unified_diff(patch_text: str) -> list[FilePatch]:
         rel_path = validate_overlay_relpath(parts[3][2:])
         idx += 1
 
-        # Skip file metadata headers (`index`, `---`, `+++`, mode lines).
+        # Scan file metadata headers (`new file mode`, `index`, `---`, `+++`, mode lines).
+        is_new_file = False
         while idx < total and not lines[idx].startswith(("@@ ", "diff --git ")):
+            meta_line = lines[idx].strip()
+            if meta_line.startswith("new file mode ") or meta_line == "--- /dev/null":
+                is_new_file = True
             idx += 1
 
         hunks: list[DiffHunk] = []
@@ -220,7 +234,7 @@ def parse_unified_diff(patch_text: str) -> list[FilePatch]:
 
         if not hunks:
             raise ValueError(f"File patch for {rel_path!r} contains no hunks.")
-        patches.append(FilePatch(rel_path=rel_path, hunks=tuple(hunks)))
+        patches.append(FilePatch(rel_path=rel_path, hunks=tuple(hunks), is_new_file=is_new_file))
 
     if not patches:
         raise ValueError("Patch contains no file diffs.")
@@ -282,6 +296,11 @@ def apply_file_patch_text(original_text: str, file_patch: FilePatch) -> str:
 
 def _check_already_applied(current_text: str, file_patch: FilePatch) -> bool:
     """Return True if reversing `file_patch` against `current_text` succeeds cleanly."""
+    if file_patch.is_new_file:
+        try:
+            return current_text == apply_file_patch_text("", file_patch)
+        except RuntimeError:
+            return False
     reversed_hunks: list[DiffHunk] = []
     for hunk in file_patch.hunks:
         rev_lines: list[str] = []
@@ -387,13 +406,48 @@ def apply_overlay(
         staged: list[tuple[str, Path, bytes, str]] = []
         for fp in file_patches:
             dst_file = _resolve_target_file(vllm_pkg_dir, fp.rel_path)
+            expected_entry = manifest_files.get(fp.rel_path)
+
+            if fp.is_new_file:
+                if dst_file.is_file():
+                    current_bytes = dst_file.read_bytes()
+                    current_sha = _sha256_bytes(current_bytes)
+                    if expected_entry and expected_entry.get("patched_sha256") == current_sha:
+                        staged.append((fp.rel_path, dst_file, current_bytes, "already_applied"))
+                        continue
+                    current_text = current_bytes.decode("utf-8")
+                    if _check_already_applied(current_text, fp):
+                        staged.append((fp.rel_path, dst_file, current_bytes, "already_applied"))
+                        continue
+                    raise FileExistsError(
+                        f"New overlay target already exists with unexpected content: {dst_file}"
+                    )
+                patched_text = apply_file_patch_text("", fp)
+                ast.parse(patched_text, filename=fp.rel_path)
+                patched_bytes = patched_text.encode("utf-8")
+                if expected_entry and expected_entry.get("patched_sha256"):
+                    actual_sha = _sha256_bytes(patched_bytes)
+                    if actual_sha != expected_entry["patched_sha256"]:
+                        raise RuntimeError(
+                            f"Post-create SHA-256 mismatch for {fp.rel_path}: "
+                            f"got {actual_sha}, expected {expected_entry['patched_sha256']}"
+                        )
+                staged.append(
+                    (
+                        fp.rel_path,
+                        dst_file,
+                        patched_bytes,
+                        "would_create" if dry_run else "created",
+                    )
+                )
+                continue
+
             if not dst_file.is_file():
                 raise FileNotFoundError(
                     f"Target vLLM file not found: {dst_file} (expected for {fp.rel_path})"
                 )
             current_bytes = dst_file.read_bytes()
             current_sha = _sha256_bytes(current_bytes)
-            expected_entry = manifest_files.get(fp.rel_path)
             if expected_entry and expected_entry.get("patched_sha256") == current_sha:
                 staged.append((fp.rel_path, dst_file, current_bytes, "already_applied"))
                 continue
@@ -421,7 +475,8 @@ def apply_overlay(
             )
 
         for rel_path, dst_file, content_bytes, status in staged:
-            if not dry_run and status == "patched":
+            if not dry_run and status in ("patched", "created"):
+                dst_file.parent.mkdir(parents=True, exist_ok=True)
                 tmp_path = dst_file.with_suffix(dst_file.suffix + ".bitloom.tmp")
                 tmp_path.write_bytes(content_bytes)
                 os.replace(tmp_path, dst_file)
@@ -578,25 +633,28 @@ def sync_from_fork_repo(
         total_added += added
         total_removed += removed
 
-        base_bytes = subprocess.run(
+        base_proc = subprocess.run(
             ["git", "-C", str(repo), "show", f"{base_ref}:{validated}"],
-            check=True,
+            check=False,
             capture_output=True,
-        ).stdout
+        )
+        is_new_file = base_proc.returncode != 0
+        base_sha = None if is_new_file else _sha256_bytes(base_proc.stdout)
         patched_bytes = subprocess.run(
             ["git", "-C", str(repo), "show", f"{head_ref}:{validated}"],
             check=True,
             capture_output=True,
         ).stdout
-        files_meta.append(
-            {
-                "path": validated,
-                "added_lines": added,
-                "removed_lines": removed,
-                "base_sha256": _sha256_bytes(base_bytes),
-                "patched_sha256": _sha256_bytes(patched_bytes),
-            }
-        )
+        entry_meta: dict[str, Any] = {
+            "path": validated,
+            "added_lines": added,
+            "removed_lines": removed,
+            "base_sha256": base_sha,
+            "patched_sha256": _sha256_bytes(patched_bytes),
+        }
+        if is_new_file:
+            entry_meta["is_new_file"] = True
+        files_meta.append(entry_meta)
 
     patch_path.parent.mkdir(parents=True, exist_ok=True)
     patch_path.write_text(diff_text, encoding="utf-8")
@@ -621,7 +679,7 @@ def sync_from_fork_repo(
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Apply, verify, or sync the 11-file pure-Python `vllm-bitloom` surgical overlay "
+            "Apply, verify, or sync the pure-Python `vllm-bitloom` surgical overlay "
             f"(with strict vLLM {EXPECTED_VLLM_VERSION} version assertion)."
         )
     )
@@ -683,7 +741,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--base-ref",
         default=f"v{EXPECTED_VLLM_VERSION}",
-        help="Upstream git tag/ref used with --sync-from (default: v0.34.0).",
+        help=f"Upstream git tag/ref used with --sync-from (default: v{EXPECTED_VLLM_VERSION}).",
     )
     parser.add_argument(
         "--json",

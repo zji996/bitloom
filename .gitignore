@@ -24,3 +24,6 @@ dist/
 *.bin
 *.pt
 *.gguf
+
+# tmp
+tmp/

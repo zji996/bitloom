@@ -21,6 +21,7 @@ deterministic contract:
 from __future__ import annotations
 
 import argparse
+import copy
 import gc
 import hashlib
 import json
@@ -98,7 +99,23 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
         "has_ple": False,
         "embed_scale_sqrt_hidden": False,
     },
+    "sensenova-loop-9b": {
+        "chart_model_id": "sensenova-loop-9b",
+        "label": "SenseNova-Loop-9B",
+        "moe_activation": "silu",
+        "is_moe": False,
+        "has_ple": False,
+        "embed_scale_sqrt_hidden": False,
+    },
 }
+
+_KEEP_FP32_PARAM_SUBMODULES: tuple[str, ...] = ("mhc_attn", "mhc_ffn")
+
+
+def _should_keep_fp32_param(rel_key: str) -> bool:
+    """Return True if a decoder-layer parameter must remain FP32 (e.g. mHC routers)."""
+    return any(part in _KEEP_FP32_PARAM_SUBMODULES for part in rel_key.split("."))
+
 
 FORMAT_TO_CHART_ID: dict[str, str] = {
     "bf16": "bf16",
@@ -909,7 +926,8 @@ def _patch_bitloom_v2_layer(
             or any(rel.endswith(s) for s in v2_suffixes)
         ):
             continue
-        direct_sd[rel] = reader.get(k).to(device=dev, dtype=torch.bfloat16)
+        target_dtype = torch.float32 if _should_keep_fp32_param(rel) else torch.bfloat16
+        direct_sd[rel] = reader.get(k).to(device=dev, dtype=target_dtype)
     layer.load_state_dict(direct_sd, strict=False)
 
     class _FusedV2Linear(torch.nn.Module):
@@ -1145,7 +1163,8 @@ def _patch_nvfp4_layer(
             continue
         if layout == "modelopt" and reader.has(f"{k}_scale_2"):
             continue
-        direct_sd[rel] = reader.get(k).to(device=dev, dtype=torch.bfloat16)
+        target_dtype = torch.float32 if _should_keep_fp32_param(rel) else torch.bfloat16
+        direct_sd[rel] = reader.get(k).to(device=dev, dtype=target_dtype)
     layer.load_state_dict(direct_sd, strict=False)
 
     def _qdq_act(x_2d: torch.Tensor, scale_t: torch.Tensor) -> torch.Tensor:
@@ -1396,8 +1415,16 @@ def _run_streaming_forward(
 
     try:
         with torch.no_grad():
+            is_sensenova_loop = getattr(hf_cfg, "model_type", None) == "sensenova_loop" or hasattr(
+                hf_cfg, "loop_settings"
+            )
             with torch.device("meta"):
-                meta_text = AutoModel.from_config(tcfg, trust_remote_code=True)
+                if is_sensenova_loop:
+                    _meta_full = AutoModel.from_config(hf_cfg, trust_remote_code=True)
+                    meta_text = _meta_full.language_model
+                    del _meta_full
+                else:
+                    meta_text = AutoModel.from_config(tcfg, trust_remote_code=True)
 
             # 1. Embed input_ids
             emb_pref = f"{model_prefix}embed_tokens"
@@ -1475,32 +1502,45 @@ def _run_streaming_forward(
                     "past_key_values": None,
                     "position_ids": pos_ids,
                 }
-                masks = {"full_attention": create_causal_mask(**mask_kw)}
+                masks: dict[str, Any] = {"full_attention": create_causal_mask(**mask_kw)}
                 if "sliding_attention" in unique_ltypes:
                     masks["sliding_attention"] = create_sliding_window_causal_mask(**mask_kw)
+                if "linear_attention" in unique_ltypes:
+                    masks["linear_attention"] = None
+                rope_pos_ids = (
+                    pos_ids.unsqueeze(0).expand(3, -1, -1) if is_sensenova_loop else pos_ids
+                )
                 pos_embs: dict[str, Any] = {}
                 for lt in unique_ltypes:
                     try:
-                        pos_embs[lt] = rotary(h, pos_ids, lt)
+                        pos_embs[lt] = rotary(h, rope_pos_ids, lt)
                     except TypeError:
-                        pos_embs[lt] = rotary(h, pos_ids)
+                        pos_embs[lt] = rotary(h, rope_pos_ids)
                 seq_meta.append((pos_ids, masks, pos_embs))
 
-            # 3. Stream decoder layers one at a time
+            # 3. Stream decoder layers one at a time (supporting multi-visit Loop plans)
             num_layers = int(tcfg.num_hidden_layers)
-            for layer_idx in range(num_layers):
+            exec_plan = tuple(int(i) for i in getattr(meta_text, "_loop_plan", range(num_layers)))
+            last_visit_step: dict[int, int] = {}
+            for step_idx, phys_idx in enumerate(exec_plan):
+                last_visit_step[phys_idx] = step_idx
+
+            for step_idx, layer_idx in enumerate(exec_plan):
                 layer = meta_text.layers[layer_idx]
+                meta_clone = copy.deepcopy(layer) if step_idx < last_visit_step[layer_idx] else None
                 layer.to_empty(device=dev)
                 layer.to(dtype=torch.bfloat16)
                 layer.eval()
                 lpref = f"{layers_prefix}{layer_idx}."
 
                 if fmt == "bf16":
-                    sd = {
-                        k[len(lpref) :]: reader.get(k).to(device=dev, dtype=torch.bfloat16)
-                        for k in reader.keys_with_prefix(lpref)
-                        if not _is_ple_ngram_tensor(k)
-                    }
+                    sd = {}
+                    for k in reader.keys_with_prefix(lpref):
+                        if _is_ple_ngram_tensor(k):
+                            continue
+                        rel = k[len(lpref) :]
+                        t_dtype = torch.float32 if _should_keep_fp32_param(rel) else torch.bfloat16
+                        sd[rel] = reader.get(k).to(device=dev, dtype=t_dtype)
                     layer.load_state_dict(sd, strict=False)
                 elif fmt in ("bitloom-v2", "bitloom-v3"):
                     _patch_bitloom_v2_layer(
@@ -1528,7 +1568,7 @@ def _run_streaming_forward(
                 ltype = layer_types[layer_idx]
                 for s_idx, h in enumerate(hidden_list):
                     pos_ids, masks, pos_embs = seq_meta[s_idx]
-                    attn_mask = masks.get(ltype, masks["full_attention"])
+                    attn_mask = masks[ltype] if ltype in masks else masks["full_attention"]
                     if model_slug == "gemma4-26b":
                         out = layer(
                             h,
@@ -1549,7 +1589,9 @@ def _run_streaming_forward(
                         )
                     hidden_list[s_idx] = out[0] if isinstance(out, tuple) else out
 
-                meta_text.layers[layer_idx] = torch.nn.Identity()
+                meta_text.layers[layer_idx] = (
+                    meta_clone if meta_clone is not None else torch.nn.Identity()
+                )
                 del layer
                 gc.collect()
                 if torch.cuda.is_available():
