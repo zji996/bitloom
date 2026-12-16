@@ -174,6 +174,12 @@ class BitLoomLinearMethod(LinearMethodBase):
                 "BitLoom forbids Hadamard rotation on entropy-compressed formats "
                 "(violates heavy-tail preservation red line)"
             )
+        if layer_spec.primitive is FormatPrimitive.LUT4_SILVER:
+            raise ValueError(
+                "FormatPrimitive.LUT4_SILVER (lut4_silver) is only supported for MoE routed "
+                "experts and cannot be used on dense linear layers; use `bitloom pack-gold` "
+                "(lut5_sel) for dense layers."
+            )
         if layer_spec.primitive is FormatPrimitive.LUT5_SEL:
             if k_group not in VALID_LUT5_K_GROUPS:
                 raise ValueError(

@@ -85,6 +85,11 @@ dependencies = [
     { name = "bitloom-vllm" },
 ]
 
+[package.optional-dependencies]
+gpu = [
+    { name = "bitloom-packer", extra = ["gpu"] },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
@@ -96,8 +101,10 @@ requires-dist = [
     { name = "bitloom-core", editable = "packages/core" },
     { name = "bitloom-kernels", editable = "packages/kernels" },
     { name = "bitloom-packer", editable = "packages/packer" },
+    { name = "bitloom-packer", extras = ["gpu"], marker = "extra == 'gpu'", editable = "packages/packer" },
     { name = "bitloom-vllm", editable = "packages/vllm-plugin" },
 ]
+provides-extras = ["gpu"]
 
 [package.metadata.requires-dev]
 dev = [

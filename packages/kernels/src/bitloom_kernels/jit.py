@@ -20,8 +20,10 @@ from pathlib import Path
 
 _LOADED_SO_PATH: Path | None = None
 _DEFAULT_ARCH = "sm_86"
+_LAST_PREBUILT_REJECTION_REASONS: dict[str, list[str]] = {}
 
 DEFAULT_FATBIN_ARCHS = "sm_80;sm_86;sm_89;sm_90;sm_120"
+OFFICIAL_RUNTIME_IMAGE = "ghcr.io/zji996/vllm-bitloom:v0.35.0"
 PREBUILT_KERNELS_ENV = "BITLOOM_PREBUILT_KERNELS_DIR"
 JIT_CACHE_ENV = "BITLOOM_JIT_CACHE_DIR"
 CSRC_DIR_ENV = "BITLOOM_CSRC_DIR"
@@ -744,6 +746,16 @@ def _resolve_required_sms(target_arch: str | None) -> set[str]:
     return set()
 
 
+def _sm_tag_to_int(sm_tag: str) -> int | None:
+    m = re.match(r"^sm_(\d+)$", sm_tag.strip())
+    return int(m.group(1)) if m else None
+
+
+def get_last_prebuilt_rejection_reasons(kernel_name: str) -> tuple[str, ...]:
+    """Return diagnostic reasons from the most recent failed prebuilt lookup for `kernel_name`."""
+    return tuple(_LAST_PREBUILT_REJECTION_REASONS.get(kernel_name, ()))
+
+
 def _match_manifest_entry(
     base_dir: Path,
     kind: str,
@@ -754,6 +766,7 @@ def _match_manifest_entry(
     current_source_sha256: str | None,
     torch_version: str | None,
     cuda_version: str | None,
+    reasons: list[str] | None = None,
 ) -> tuple[bool, Path | None]:
     """Check `base_dir/manifest.json` for `kernel_name`.
 
@@ -780,9 +793,13 @@ def _match_manifest_entry(
 
     so_rel = entry.get("so_relpath") or entry.get("so_path")
     if not isinstance(so_rel, str) or not so_rel:
+        if reasons is not None:
+            reasons.append(f"{manifest_path}: entry for `{kernel_name}` missing so_relpath")
         return True, None
     so_path = (base_dir / so_rel).resolve()
     if not so_path.is_relative_to(base_dir.resolve()) or not so_path.is_file():
+        if reasons is not None:
+            reasons.append(f"{manifest_path}: prebuilt library not found ({so_rel!r})")
         return True, None
 
     # Validate SM coverage.
@@ -791,17 +808,33 @@ def _match_manifest_entry(
         try:
             entry_sms = {tag for tag, _ in parse_arch_specs(";".join(str(a) for a in raw_archs))}
         except ValueError:
+            if reasons is not None:
+                reasons.append(f"{manifest_path}: invalid prebuilt manifest archs {raw_archs!r}")
             return True, None
         if required_sms and not required_sms.issubset(entry_sms):
+            if reasons is not None:
+                missing_sms = ", ".join(sorted(required_sms - entry_sms))
+                reasons.append(
+                    f"{manifest_path}: GPU {missing_sms} not in prebuilt manifest archs "
+                    f"{sorted(entry_sms)}"
+                )
             return True, None
 
     # Validate PyTorch / CUDA major ABI compatibility when both sides are known.
+    entry_torch = entry.get("torch_version") or data.get("torch_version")
+    entry_cuda = entry.get("cuda_version") or data.get("cuda_version")
     if not _abi_compatible(
-        entry_torch=entry.get("torch_version") or data.get("torch_version"),
-        entry_cuda=entry.get("cuda_version") or data.get("cuda_version"),
+        entry_torch=entry_torch,
+        entry_cuda=entry_cuda,
         runtime_torch=torch_version,
         runtime_cuda=cuda_version,
     ):
+        if reasons is not None:
+            reasons.append(
+                f"{manifest_path}: PyTorch/CUDA ABI mismatch "
+                f"(prebuilt torch={entry_torch}, cuda={entry_cuda}; "
+                f"runtime torch={torch_version}, cuda={cuda_version})"
+            )
         return True, None
 
     # Whenever live `csrc/` sources exist on disk, enforce source freshness (fail-closed)
@@ -816,6 +849,10 @@ def _match_manifest_entry(
             or current_source_sha256 is None
             or entry_src_sha != current_source_sha256
         ):
+            if reasons is not None:
+                reasons.append(
+                    f"{manifest_path}: source_sha256 mismatch with local csrc/ (prebuilt stale)"
+                )
             return True, None
 
     return True, so_path
@@ -838,8 +875,17 @@ def find_prebuilt_extension_so(
     required_sms = _resolve_required_sms(target_arch)
     current_source_sha256 = _compute_source_content_sha256(source_dir)
     csrc_present = current_source_sha256 is not None
+    reasons: list[str] = []
 
-    for base_dir, kind in prebuilt_search_dirs(search_dirs):
+    spec = _SPEC_BY_NAME.get(kernel_name)
+    if spec is not None and required_sms:
+        for sm_tag in sorted(required_sms):
+            sm_val = _sm_tag_to_int(sm_tag)
+            if sm_val is not None and sm_val < spec.min_runtime_sm:
+                reasons.append(f"GPU {sm_tag} < minimum sm_{spec.min_runtime_sm}")
+
+    roots = prebuilt_search_dirs(search_dirs)
+    for base_dir, kind in roots:
         if not base_dir.is_dir():
             continue
 
@@ -852,8 +898,10 @@ def find_prebuilt_extension_so(
             current_source_sha256=current_source_sha256,
             torch_version=torch_version,
             cuda_version=cuda_version,
+            reasons=reasons,
         )
         if manifest_hit is not None:
+            _LAST_PREBUILT_REJECTION_REASONS.pop(kernel_name, None)
             return manifest_hit
         if manifest_handled:
             continue
@@ -879,6 +927,10 @@ def find_prebuilt_extension_so(
                 continue
             sm_tags, sm_tag_str, fp = parsed
             if sm_tags and required_sms and not required_sms.issubset(sm_tags):
+                missing_sms = ", ".join(sorted(required_sms - sm_tags))
+                reasons.append(
+                    f"{cand.name}: GPU {missing_sms} not in prebuilt archs {sorted(sm_tags)}"
+                )
                 continue
 
             if csrc_present:
@@ -910,8 +962,18 @@ def find_prebuilt_extension_so(
 
         if matched:
             matched.sort(key=lambda item: (item[0], item[1]), reverse=True)
+            _LAST_PREBUILT_REJECTION_REASONS.pop(kernel_name, None)
             return matched[0][2]
 
+    if not reasons:
+        if not roots:
+            reasons.append(
+                f"no prebuilt kernel search directories configured "
+                f"({PREBUILT_KERNELS_ENV} / {JIT_CACHE_ENV} unset)"
+            )
+        else:
+            reasons.append(f"no prebuilt `.so` for `{kernel_name}` found in search dirs")
+    _LAST_PREBUILT_REJECTION_REASONS[kernel_name] = reasons
     return None
 
 
@@ -954,15 +1016,26 @@ def compile_kernel_extension(
 
     if require_gpu and not torch.cuda.is_available():
         raise RuntimeError(f"CUDA GPU is required to load BitLoom {spec.name} CUDA kernels.")
+    if require_gpu and torch.cuda.is_available():
+        major, minor = torch.cuda.get_device_capability()
+        if major * 10 + minor < spec.min_runtime_sm:
+            raise RuntimeError(
+                f"GPU sm_{major}{minor} < minimum sm_{spec.min_runtime_sm} required by "
+                f"BitLoom `{spec.name}` CUDA kernels."
+            )
 
     src_dir = csrc_dir_for(spec.csrc_subdir)
     missing_sources = [f for f in spec.required_files if not (src_dir / f).is_file()]
     if missing_sources:
+        reasons = get_last_prebuilt_rejection_reasons(spec.name)
+        reason_detail = f" Prebuilt rejection diagnostics: {'; '.join(reasons)}." if reasons else ""
         raise RuntimeError(
             f"BitLoom `{spec.name}` CUDA sources are not available under {src_dir} "
             f"(missing: {', '.join(missing_sources)}), and no compatible prebuilt `.so` was "
-            f"found. Set `{PREBUILT_KERNELS_ENV}` or `{JIT_CACHE_ENV}` to a directory containing "
-            "precompiled BitLoom `.so` kernels, or install from a source checkout with `csrc/`."
+            f"found.{reason_detail} Pull the official precompiled runtime image via "
+            f"`docker pull {OFFICIAL_RUNTIME_IMAGE}`, set `{PREBUILT_KERNELS_ENV}` or "
+            f"`{JIT_CACHE_ENV}` to a directory containing precompiled BitLoom `.so` kernels, "
+            "or install from a source checkout with `csrc/`."
         )
 
     torch_cuda = getattr(torch.version, "cuda", None) or "unknown"

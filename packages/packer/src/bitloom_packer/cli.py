@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ from bitloom_packer.analyzers.inspect_report import (
     sweep_point_to_dict,
 )
 from bitloom_packer.analyzers.moe_probe import compute_moe_breakeven
-from bitloom_packer.encoders.checkpoint import pack_model_dir
+from bitloom_packer.encoders.checkpoint import pack_model_dir, resolve_pack_device
 from bitloom_packer.encoders.moe_checkpoint import pack_gold_checkpoint, pack_silver_checkpoint
 
 DEFAULT_ESCAPE_TARGETS = "0.10,0.12,0.15,0.18,0.22"
@@ -323,7 +324,40 @@ def _cmd_moe_budget(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def _cli_progress_callback(msg: str) -> None:
+    print(f"[bitloom] {msg}", file=sys.stderr, flush=True)
+
+
+def _emit_pack_start_banner(
+    input_path: str,
+    output_dir: str,
+    *,
+    tier: str,
+    device: str,
+) -> str:
+    resolved_device = resolve_pack_device(device)
+    print(
+        f"[bitloom] Packing {input_path} -> {output_dir} (tier={tier}, device={resolved_device})",
+        file=sys.stderr,
+        flush=True,
+    )
+    if resolved_device == "cpu":
+        print(
+            "[bitloom] Running on CPU (NumPy); for GPU-accelerated packing run: "
+            "uv sync --extra gpu",
+            file=sys.stderr,
+            flush=True,
+        )
+    return resolved_device
+
+
 def _cmd_pack(args: argparse.Namespace) -> dict[str, Any]:
+    _emit_pack_start_banner(
+        args.input_path,
+        args.output_dir,
+        tier=f"pack-v{args.format_version}",
+        device=args.device,
+    )
     return pack_model_dir(
         args.input_path,
         args.output_dir,
@@ -340,10 +374,27 @@ def _cmd_pack(args: argparse.Namespace) -> dict[str, Any]:
         device=args.device,
         escape_value_bits=args.escape_value_bits,
         format_version=args.format_version,
+        progress_callback=_cli_progress_callback,
     )
 
 
 def _cmd_pack_gold(args: argparse.Namespace) -> dict[str, Any]:
+    tier = str(getattr(args, "tier", "gold")).strip().lower()
+    fmt_ver = str(getattr(args, "format_version", "0.3") or "0.3")
+    _emit_pack_start_banner(
+        args.input_path,
+        args.output_dir,
+        tier=tier,
+        device=args.device,
+    )
+    resume = bool(getattr(args, "resume", False))
+    if resume and fmt_ver == "0.3":
+        print(
+            "[bitloom] Warning: --resume is currently only supported for Format 0.1/0.2 "
+            "streaming paths; Format 0.3 (lut5_sel/lut4_silver) will run a full repack.",
+            file=sys.stderr,
+            flush=True,
+        )
     skip_pats = tuple(p.strip() for p in args.skip_patterns.split(",") if p.strip())
     return pack_gold_checkpoint(
         args.input_path,
@@ -361,17 +412,24 @@ def _cmd_pack_gold(args: argparse.Namespace) -> dict[str, Any]:
         min_dim=args.min_dim,
         max_shard_size_gb=args.max_shard_size_gb,
         device=args.device,
+        progress_callback=_cli_progress_callback,
         format_version=args.format_version,
         target_bpw=getattr(args, "target_bpw", None),
         recipe=getattr(args, "recipe", "auto"),
-        resume=bool(getattr(args, "resume", False)),
+        resume=resume,
         lut5_dense_group_size=getattr(args, "lut5_dense_group_size", None),
         lut5_moe_group_size=getattr(args, "lut5_moe_group_size", None),
-        tier=getattr(args, "tier", "gold"),
+        tier=tier,
     )
 
 
 def _cmd_pack_silver(args: argparse.Namespace) -> dict[str, Any]:
+    _emit_pack_start_banner(
+        args.input_path,
+        args.output_dir,
+        tier="silver",
+        device=args.device,
+    )
     skip_pats = tuple(p.strip() for p in args.skip_patterns.split(",") if p.strip())
     return pack_silver_checkpoint(
         args.input_path,
@@ -384,6 +442,7 @@ def _cmd_pack_silver(args: argparse.Namespace) -> dict[str, Any]:
         min_dim=args.min_dim,
         max_shard_size_gb=args.max_shard_size_gb,
         device=args.device,
+        progress_callback=_cli_progress_callback,
     )
 
 
@@ -710,8 +769,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             parser.error(f"unknown command: {args.command}")
             return 2
-    except ValueError as exc:
-        print(f"bitloom: error: {exc}", file=sys.stderr)
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        if os.environ.get("BITLOOM_DEBUG", "").strip().lower() in ("1", "true", "yes"):
+            raise
+        print(f"[bitloom] Error: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(out, indent=2))
     return 0

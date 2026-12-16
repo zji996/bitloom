@@ -7,6 +7,7 @@ from dataclasses import replace
 from bitloom_vllm.compat.vllm_v1 import (
     VllmCompatStatus,
     install_modelscope_not_exist_guard,
+    install_qwen4_moe_config_alias,
     probe_vllm_runtime,
     register_with_vllm,
 )
@@ -18,11 +19,13 @@ class BitLoomQuantConfigAdapter(BitLoomQuantConfig):
 
 
 _install_modelscope_not_exist_guard = install_modelscope_not_exist_guard
+_install_qwen4_moe_config_alias = install_qwen4_moe_config_alias
 
 
 def register() -> VllmCompatStatus:
     """Plugin hook invoked by vLLM at startup (idempotent; safe no-op if vLLM is absent)."""
     install_modelscope_not_exist_guard()
+    install_qwen4_moe_config_alias()
     status = probe_vllm_runtime()
     if not status.supports_register_quant_config:
         return status

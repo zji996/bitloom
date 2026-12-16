@@ -869,3 +869,63 @@ def install_modelscope_not_exist_guard() -> bool:
     _guarded_try_download._bitloom_ms_guard = True  # type: ignore[attr-defined]
     repo_utils._try_download_from_hf_hub = _guarded_try_download
     return True
+
+
+_QWEN4_MOE_CONFIG_ALIASES: tuple[tuple[str, str], ...] = (
+    ("qwen4_moe", "qwen4_exp"),
+    ("qwen4_moe_text", "qwen4_exp_text"),
+    ("qwen4_moe_vision", "qwen4_exp_vision"),
+)
+
+
+def install_qwen4_moe_config_alias() -> bool:
+    """Register `qwen4_moe*` config aliases pointing to `qwen4_exp*` when absent.
+
+    In `transformers 5.25.1`, Qwen4-35B-A3B checkpoints declare `"model_type": "qwen4_moe"`
+    (with nested `"qwen4_moe_text"` / `"qwen4_moe_vision"`), whereas `transformers` only
+    registers `"qwen4_exp*"`. This hook registers non-destructive aliases in both
+    `transformers.models.auto.configuration_auto.CONFIG_MAPPING` and
+    `vllm.transformers_utils.config._CONFIG_REGISTRY` (when present), never overwriting an
+    already-registered native `"qwen4_moe"` implementation. Idempotent and safe no-op in
+    pure-CPU environments lacking `transformers`/`vllm`.
+    """
+    registered = False
+
+    try:
+        from transformers.models.auto import configuration_auto  # noqa: PLC0415
+
+        config_mapping = getattr(configuration_auto, "CONFIG_MAPPING", None)
+    except Exception:
+        config_mapping = None
+
+    if (
+        config_mapping is not None
+        and "qwen4_exp" in config_mapping
+        and "qwen4_moe" not in config_mapping
+    ):
+        for alias, target_key in _QWEN4_MOE_CONFIG_ALIASES:
+            if target_key in config_mapping and alias not in config_mapping:
+                target_cls = config_mapping[target_key]
+                reg_fn = getattr(config_mapping, "register", None)
+                if callable(reg_fn):
+                    try:
+                        reg_fn(alias, target_cls, exist_ok=False)
+                    except TypeError:
+                        reg_fn(alias, target_cls)
+                else:
+                    config_mapping[alias] = target_cls
+                registered = True
+
+    try:
+        vllm_cfg_mod = importlib.import_module("vllm.transformers_utils.config")
+        cfg_registry = getattr(vllm_cfg_mod, "_CONFIG_REGISTRY", None)
+    except Exception:
+        cfg_registry = None
+
+    if cfg_registry is not None and "qwen4_exp" in cfg_registry and "qwen4_moe" not in cfg_registry:
+        for alias, target_key in _QWEN4_MOE_CONFIG_ALIASES:
+            if target_key in cfg_registry and alias not in cfg_registry:
+                cfg_registry[alias] = cfg_registry[target_key]
+                registered = True
+
+    return registered

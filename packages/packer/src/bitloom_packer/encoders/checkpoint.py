@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -514,6 +514,7 @@ def pack_model_dir(
     rd_waterfill: bool = True,
     format_version: str = FORMAT_VERSION,
     outlier_guard_ratio: float | None = DEFAULT_OUTLIER_GUARD_RATIO,
+    progress_callback: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Pack a `.safetensors` file or multi-shard model directory into a complete BitLoom checkpoint.
 
@@ -616,6 +617,8 @@ def pack_model_dir(
             break
 
     selected_names = {e.name for e in selected_entries}
+    if progress_callback is not None:
+        progress_callback(f"Packing {len(selected_entries)} 2D linear layers on {resolved_device}")
     exported_by_name, modified_passthrough, absorption_target_by_layer = _pack_selected_2d_entries(
         entries_by_name,
         selected_entries,
@@ -631,6 +634,8 @@ def pack_model_dir(
         format_version=format_version,
         outlier_guard_ratio=outlier_guard_ratio,
     )
+    if progress_callback is not None:
+        progress_callback(f"Finished packing {len(exported_by_name)} layers; writing {dst_path}")
 
     packed_tensors: dict[str, np.ndarray] = {}
     bf16_keys: set[str] = set()

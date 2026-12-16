@@ -389,7 +389,8 @@ def test_release_docs_model_card_video_script_and_dockerfile_open_core_hygiene()
 
     docker_text = dockerfile.read_text(encoding="utf-8")
     assert "Open-Core" in docker_text
-    assert "bitloom/vllm-bitloom:v0.35.0" in docker_text
+    assert "ghcr.io/zji996/vllm-bitloom:v0.35.0" in docker_text
+    assert "chmod 1777 /var/run/bitloom-locks" in docker_text
 
     # Zero sanitization violations across all new/updated W054 deliverables.
     files_to_scan = [

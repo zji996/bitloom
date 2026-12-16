@@ -96,17 +96,17 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 
 Optional **`+ DFlash2 Diamond`** (`0-ULP`, `1.42 GiB` draft) for `B=1` interactive acceleration (`257.8 tok/s` on `1× SM120`, `119.9 tok/s` on `1× SM86`): append `--speculative-config '{"method":"dflash","model":"kuohao/SenseNova-Loop-9B-DFlash2-BitLoom-Diamond","num_speculative_tokens":7}'` (or mount local paths — see [Docker Guide](docker/README.md)).
 
-- **Model Hub Selection (Important for Users Outside Mainland China)**: All **11 official `kuohao/*-BitLoom-*` repositories are currently hosted on ModelScope**. In mainland China, `BITLOOM_HUB=auto` selects ModelScope automatically. **Outside mainland China (or if the `1.5s` probe times out), pass `-e BITLOOM_HUB=modelscope` explicitly** to avoid a silent fallback to Hugging Face (`404`). Local directory paths (e.g. `serve /models/active`) skip hub probing automatically.
+- **Model Hub Selection (Important for Users Outside Mainland China)**: All **11 official `kuohao/*-BitLoom-*` repositories are currently hosted on ModelScope**. In mainland China, `BITLOOM_HUB=auto` selects ModelScope automatically. **Outside mainland China (or if the `3.0s` probe times out), pass `-e BITLOOM_HUB=modelscope` explicitly** to avoid falling back to Hugging Face (`404`). Local directory paths (e.g. `serve /models/active`) skip hub probing automatically unless `--speculative-config` references a remote repo ID.
 - **Thinking Mode on `SenseNova-Loop-9B`**: Thinking mode is enabled by default, so short `max_tokens` can truncate inside `<think>`. Keep `"chat_template_kwargs":{"enable_thinking":false}` for quick smoke tests, or remove it and raise `max_tokens` for deep reasoning.
 - **More Deployment Recipes**: See [Docker Guide](docker/README.md) for `SenseNova-Loop-9B + DFlash2 Diamond`, `Qwen4-35B-A3B Gold + RAM PLE`, `Gemma 4 31B-it Gold` (`TP=2 + MTP=2`), `Gemma 4 26B` (`MTP=2` / `EP=2`), offline air-gapped serving, and `docker compose` templates.
 
 ### Pack Your Own BF16 Weights (Calibration-Free CLI)
 
-> **GPU-Accelerated Packing on the Public Repo:** Even though the public Open-Core repository omits proprietary CUDA sources (`csrc/`), the offline packer supports **pure-PyTorch GPU acceleration**. Install with `uv sync --package bitloom-packer --extra gpu` for fast GPU packing (plain `uv sync` installs pure-CPU NumPy only — fine for small models, but slow for `9B`–`31B` checkpoints).
+> **GPU-Accelerated Packing on the Public Repo:** Even though the public Open-Core repository omits proprietary CUDA sources (`csrc/`), the offline packer supports **pure-PyTorch GPU acceleration**. Install with `uv sync --extra gpu` for fast GPU packing (plain `uv sync` installs pure-CPU NumPy only — fine for small models, but slow for `9B`–`31B` checkpoints).
 
 ```bash
 # Recommended: pure-PyTorch GPU acceleration (works directly on the public Open-Core repo)
-uv sync --package bitloom-packer --extra gpu
+uv sync --extra gpu
 # Or CPU-only minimal install (small models / CI):
 # uv sync
 
@@ -135,7 +135,7 @@ All **11 official `kuohao/*-BitLoom-*` repositories** are hosted on ModelScope. 
 
 | Status | ModelScope Repository | Tier | Size | Notes |
 | :--- | :--- | :---: | :---: | :--- |
-| **Ready** | [`kuohao/Qwen4-35B-A3B-BitLoom-Gold`](https://modelscope.cn/models/kuohao/Qwen4-35B-A3B-BitLoom-Gold) | Gold | `25.19 GiB` + PLE | **Flagship #1**: 256E MoE + RAM/Optane PLE (`23.79 GiB` resident, `128K` on `1× SM120`; see [Docker Guide](docker/README.md#22-qwen4-35b-a3b-gold--ram-ple-1-sm120-32-gb-128k) for `transformers 5.25.1` config mapping) |
+| **Ready** | [`kuohao/Qwen4-35B-A3B-BitLoom-Gold`](https://modelscope.cn/models/kuohao/Qwen4-35B-A3B-BitLoom-Gold) | Gold | `25.19 GiB` + PLE | **Flagship #1**: 256E MoE + RAM/Optane PLE (`23.79 GiB` resident, `128K` on `1× SM120`; see [Docker Guide](docker/README.md#22-qwen4-35b-a3b-gold--ram-ple-1-sm120-32-gb-128k)) |
 | **Weights Ready (Pending vLLM)** | [`kuohao/Qwen4-35B-A3B-Dflash2-BitLoom-Diamond`](https://modelscope.cn/models/kuohao/Qwen4-35B-A3B-Dflash2-BitLoom-Diamond) | Diamond | `0.62 GiB` | 0-ULP DFlash2 draft head for Qwen4-35B *(weights published; awaiting upstream vLLM `Qwen4Exp` proposer wiring)* |
 | **Ready** | [`kuohao/SenseNova-Loop-9B-BitLoom-Gold`](https://modelscope.cn/models/kuohao/SenseNova-Loop-9B-BitLoom-Gold) | Gold | `7.86 GiB` (`7.07` GPU) | **Recommended First Run**: 56-step looped hybrid (`-5.1%` smaller than NVFP4, text-only in vLLM PR `#64832`) |
 | **Ready** | [`kuohao/SenseNova-Loop-9B-DFlash2-BitLoom-Diamond`](https://modelscope.cn/models/kuohao/SenseNova-Loop-9B-DFlash2-BitLoom-Diamond) | Diamond | `1.42 GiB` | 0-ULP DFlash2 draft head (`257.8 tok/s` B1 on `1× SM120`, `119.9 tok/s` on `1× SM86`) |

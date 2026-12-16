@@ -9,10 +9,62 @@ if [ "${BITLOOM_VERIFY_OVERLAY_ON_START:-1}" != "0" ]; then
     --verify >/dev/null
 fi
 
+_has_remote_speculative_model() {
+  # Return 0 if --speculative-config JSON specifies a non-local "model" repo ID.
+  local spec_json=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --speculative-config=*)
+        spec_json="${1#*=}"
+        shift
+        ;;
+      --speculative-config)
+        if [ "$#" -ge 2 ]; then
+          spec_json="$2"
+          shift 2
+        else
+          shift
+        fi
+        ;;
+      *)
+        shift
+        ;;
+    esac
+  done
+  if [ -z "$spec_json" ]; then
+    return 1
+  fi
+  local spec_model=""
+  if command -v python3 >/dev/null 2>&1; then
+    spec_model="$(python3 - "$spec_json" <<'PY' 2>/dev/null || true
+import json
+import sys
+
+try:
+    data = json.loads(sys.argv[1])
+except Exception:
+    sys.exit(0)
+if isinstance(data, dict):
+    model = data.get("model")
+    if isinstance(model, str) and model.strip():
+        print(model.strip())
+PY
+)"
+  fi
+  if [ -n "$spec_model" ] && [ ! -e "$spec_model" ]; then
+    return 0
+  fi
+  return 1
+}
+
 _has_local_model_arg() {
   # Check if the first positional model argument after serve/complete/chat
-  # (or an explicit --model / --model= flag) points to an existing local file or directory.
+  # (or an explicit --model / --model= flag) points to an existing local file or directory,
+  # AND no remote model repo ID is referenced inside --speculative-config.
   if [ "$#" -lt 2 ]; then
+    return 1
+  fi
+  if _has_remote_speculative_model "$@"; then
     return 1
   fi
   local subcmd="$1"
@@ -82,7 +134,7 @@ resolve_bitloom_hub() {
   fi
 
   local probe_url="${BITLOOM_MODELSCOPE_PROBE_URL:-https://www.modelscope.cn}"
-  local probe_timeout="${BITLOOM_MODELSCOPE_PROBE_TIMEOUT:-1.5}"
+  local probe_timeout="${BITLOOM_HUB_PROBE_TIMEOUT_S:-${BITLOOM_MODELSCOPE_PROBE_TIMEOUT:-3.0}}"
 
   if command -v python3 >/dev/null 2>&1 && python3 - "$probe_url" "$probe_timeout" <<'PY' >/dev/null 2>&1
 import sys
@@ -130,6 +182,12 @@ PY
   then
     export VLLM_USE_MODELSCOPE=1
     echo "[bitloom] ModelScope reachable -> VLLM_USE_MODELSCOPE=1 (set BITLOOM_HUB=huggingface to force Hugging Face)" >&2
+  else
+    if [[ "$*" == *"kuohao/"* ]]; then
+      echo "[bitloom] ModelScope probe timed out (>${probe_timeout}s) -> falling back to Hugging Face; official kuohao/* BitLoom weights are hosted on ModelScope, pass -e BITLOOM_HUB=modelscope to force ModelScope" >&2
+    else
+      echo "[bitloom] ModelScope probe timed out (>${probe_timeout}s) -> falling back to Hugging Face (pass -e BITLOOM_HUB=modelscope to force ModelScope)" >&2
+    fi
   fi
 }
 

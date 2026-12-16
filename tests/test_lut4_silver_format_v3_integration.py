@@ -604,7 +604,7 @@ def test_cli_help_and_pure_dense_pack_silver_friendly_exit(
     )
     captured = capsys.readouterr()
     assert rc == 2
-    assert "bitloom: error:" in captured.err
+    assert "[bitloom] Error:" in captured.err
     assert "pack-gold" in captured.err
     assert "Traceback" not in captured.err
     assert not silver_out.exists()

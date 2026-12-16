@@ -89,28 +89,22 @@ docker run --rm -d --name sensenova-loop-dflash2 \
 
 ### 2.2 `Qwen4-35B-A3B Gold + RAM PLE` (`1× SM120 32 GB`, `128K`)
 
-Serve **`kuohao/Qwen4-35B-A3B-BitLoom-Gold`** (`23.79 GiB` GPU resident + `0-ULP bitmap_bf16` RAM PLE, `191.7K` KV tokens, `8/8 PASS` at `128K`) on a single `32 GB` GPU with `64 GB+` host RAM.
-
-> **Temporary `transformers 5.25.1` config workaround (removed in upcoming `W165` image patch):** `transformers 5.25.1` inside `:v0.35.0` does not yet register `"qwen4_moe"` natively (it expects `"qwen4_exp"`). Create a zero-copy symlink directory mapping `"qwen4_moe"` / `"qwen4_moe_text"` / `"qwen4_moe_vision"` to `"qwen4_exp*"` in `config.json` before starting the container:
->
-> ```bash
-> mkdir -p /path/to/qwen4-compat && ln -s /path/to/Qwen4-35B-A3B-BitLoom-Gold/* /path/to/qwen4-compat/ && rm /path/to/qwen4-compat/config.json
-> python3 -c 'import pathlib; s=pathlib.Path("/path/to/Qwen4-35B-A3B-BitLoom-Gold/config.json").read_text(); pathlib.Path("/path/to/qwen4-compat/config.json").write_text(s.replace("\"qwen4_moe_text\"","\"qwen4_exp_text\"").replace("\"qwen4_moe_vision\"","\"qwen4_exp_vision\"").replace("\"qwen4_moe\"","\"qwen4_exp\""))'
-> # Mount /path/to/qwen4-compat:/models/active:ro below (this workaround will be eliminated once W165 lands)
-> ```
+Serve **`kuohao/Qwen4-35B-A3B-BitLoom-Gold`** (`23.79 GiB` GPU resident + `0-ULP bitmap_bf16` RAM PLE, `191.7K` KV tokens, `8/8 PASS` at `128K`) on a single `32 GB` GPU with `64 GB+` host RAM. `ghcr.io/zji996/vllm-bitloom:v0.35.0` natively registers `qwen4_moe*` → `qwen4_exp*` config aliases at startup (zero manual symlinks or `config.json` edits required):
 
 ```bash
 docker run --rm -d --name qwen4-35b-gold \
   --gpus '"device=0"' \
   --ipc=host --shm-size=16g \
   -p 127.0.0.1:8000:8000 \
-  -v /path/to/qwen4-compat:/models/active:ro \
+  -v bitloom-cache:/cache \
+  -e MODELSCOPE_CACHE=/cache/modelscope \
+  -e BITLOOM_HUB=modelscope \
   -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
   -e VLLM_BITLOOM_AUTO_KV=fill \
   -e VLLM_BITLOOM_ENGRAM_TIER=ram \
   -e VLLM_BITLOOM_ENGRAM_BITMAP_BF16=1 \
   ghcr.io/zji996/vllm-bitloom:v0.35.0 \
-  serve /models/active \
+  serve kuohao/Qwen4-35B-A3B-BitLoom-Gold \
     --served-model-name qwen4-35b-a3b-bitloom \
     --quantization bitloom \
     --trust-remote-code \
@@ -127,13 +121,13 @@ docker run --rm -d --name qwen4-35b-gold \
 
 ## 3. Model Hub Auto-Selection & Offline Recipes (`BITLOOM_HUB`)
 
-> **Important (ModelScope-Only Official Weights):** All **11 official `kuohao/*-BitLoom-*` checkpoints** are currently hosted on **ModelScope** only (not mirrored on Hugging Face). In mainland China, `BITLOOM_HUB=auto` selects ModelScope automatically; **users outside mainland China (or seeing `1.5s` probe timeouts / `404`) must pass `-e BITLOOM_HUB=modelscope` explicitly**.
+> **Important (ModelScope-Only Official Weights):** All **11 official `kuohao/*-BitLoom-*` checkpoints** are currently hosted on **ModelScope** only (not mirrored on Hugging Face). In mainland China, `BITLOOM_HUB=auto` selects ModelScope automatically; **users outside mainland China (or seeing `3.0s` probe timeouts / `404`) must pass `-e BITLOOM_HUB=modelscope` explicitly**.
 
 When launching `vllm` (`serve`, `bench`, `complete`, `chat`, `collect-env`), `docker/entrypoint.sh` resolves the model hub automatically via `BITLOOM_HUB`:
 
 | Setting | Behavior |
 | :--- | :--- |
-| `BITLOOM_HUB=auto` *(default)* | Probes ModelScope (`1.5s` timeout) when given a remote repo ID; exports `VLLM_USE_MODELSCOPE=1` if reachable, else falls back silently to Hugging Face. **Automatically skips probing if the model argument is an existing local file or directory.** |
+| `BITLOOM_HUB=auto` *(default)* | Probes ModelScope (`3.0s` default timeout, overridable via `BITLOOM_HUB_PROBE_TIMEOUT_S`) when given a remote repo ID; exports `VLLM_USE_MODELSCOPE=1` if reachable, else logs a fallback hint to `stderr` and uses Hugging Face. **Automatically skips probing if the model argument is an existing local file or directory and `--speculative-config` does not reference a remote repo ID.** |
 | `BITLOOM_HUB=modelscope` | Forces ModelScope immediately (`VLLM_USE_MODELSCOPE=1`) without probing. **Required outside mainland China for `kuohao/*-BitLoom-*` repos.** |
 | `BITLOOM_HUB=huggingface` | Skips probing and uses Hugging Face directly (only for checkpoints actually hosted on Hugging Face). |
 | `VLLM_USE_MODELSCOPE=0` | Always respected (overrides `BITLOOM_HUB`). |
@@ -350,7 +344,7 @@ For dual-LLM sharing on a single GPU, set `VLLM_BITLOOM_AUTO_KV=share:1/2` on th
 ## 6. Troubleshooting
 
 - **`docker run` fails with CUDA constraint error**: `ghcr.io/zji996/vllm-bitloom:v0.35.0` requires `NVIDIA_REQUIRE_CUDA="cuda>=13.0"` (Linux NVIDIA driver `>= 580`) and an `SM80+` GPU.
-- **Model download fails with `404` on `BITLOOM_HUB=auto`**: All 11 official `kuohao/*-BitLoom-*` repos are hosted on ModelScope only. If the `1.5s` probe times out outside mainland China, `auto` falls back to Hugging Face (`404`). Pass `-e BITLOOM_HUB=modelscope` explicitly (or `-e BITLOOM_HUB=huggingface` only for repos hosted on Hugging Face).
+- **Model download fails with `404` on `BITLOOM_HUB=auto`**: All 11 official `kuohao/*-BitLoom-*` repos are hosted on ModelScope only. If the `3.0s` probe times out outside mainland China, `auto` logs a warning and falls back to Hugging Face (`404`). Pass `-e BITLOOM_HUB=modelscope` explicitly (or `-e BITLOOM_HUB=huggingface` only for repos hosted on Hugging Face).
 - **OOM with `VLLM_BITLOOM_AUTO_KV=fill`**: `fill` allocates remaining VRAM on startup. Ensure no other GPU process starts concurrently after the container, or reduce `--max-num-seqs` / `--max-model-len` (or increase `VLLM_BITLOOM_AUTO_KV_MARGIN_MIB`, e.g. `1024`).
 - **MTP startup error on Gemma 4 26B / 31B**: Verify both target and assistant paths/repos are reachable and contain valid `config.json` + `.safetensors`, or start with [Section 4.2](#42-gemma-4-26b-minimal-single-gpu-recipe-no-mtp-draft-direct-modelscope-pull) (no MTP) first.
 - **Fast overlay check**: Startup verifies the 27-file `vLLM 0.35.0` overlay in `<30 ms`. To inspect manually inside a running container: `python3 /opt/bitloom/overlay/apply_vllm_bitloom_overlay.py --verify`.

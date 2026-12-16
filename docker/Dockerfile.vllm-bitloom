@@ -2,7 +2,7 @@
 #   Open-Core note: The public Apache-2.0 repository omits proprietary CUDA/PTX
 #   kernel sources (`packages/kernels/csrc/`). Community and production users
 #   deploying from the public repository should pull the official precompiled
-#   runtime image (`bitloom/vllm-bitloom:v0.35.0`, zero `nvcc` at boot) or mount
+#   runtime image (`ghcr.io/zji996/vllm-bitloom:v0.35.0`, zero `nvcc` at boot) or mount
 #   prebuilt multi-SM `.so` fatbins via `BITLOOM_PREBUILT_KERNELS_DIR`. Building
 #   the `builder` or `dev` stages from scratch requires a source checkout that
 #   includes `packages/kernels/csrc/`.
@@ -69,7 +69,7 @@ RUN python3 -m pip wheel --no-cache-dir --no-build-isolation --no-deps \
 # Fail fast with a clear Open-Core message when built from a public checkout lacking `csrc/`.
 RUN if [ ! -d packages/kernels/csrc ]; then \
       echo "ERROR: packages/kernels/csrc/ is absent (Open-Core public checkout)." >&2; \
-      echo "Pull the official precompiled runtime image (bitloom/vllm-bitloom:v0.35.0) or build from a source checkout containing packages/kernels/csrc/." >&2; \
+      echo "Pull the official precompiled runtime image (ghcr.io/zji996/vllm-bitloom:v0.35.0) or build from a source checkout containing packages/kernels/csrc/." >&2; \
       exit 1; \
     fi && \
     BITLOOM_CSRC_DIR="/build/bitloom/packages/kernels/csrc" \
@@ -121,7 +121,8 @@ COPY --from=builder ${BITLOOM_PREBUILT_DIR} ${BITLOOM_PREBUILT_DIR}
 
 COPY docker/entrypoint.sh /opt/bitloom/entrypoint.sh
 RUN chmod +x /opt/bitloom/entrypoint.sh && \
-    mkdir -p /var/run/bitloom-locks
+    mkdir -p /var/run/bitloom-locks && \
+    chmod 1777 /var/run/bitloom-locks
 
 EXPOSE 8000
 ENTRYPOINT ["/opt/bitloom/entrypoint.sh"]

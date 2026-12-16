@@ -46,7 +46,8 @@ def _assert_not_capturing_full_cudagraph(torch_mod: Any) -> None:
     if torch_mod.cuda.is_available() and torch_mod.cuda.is_current_stream_capturing():
         raise RuntimeError(
             "BitLoom tiered Engram cannot run inside FULL CUDA graph capture; "
-            "use PIECEWISE (breakable) CUDA graphs or eager mode."
+            "use PIECEWISE (breakable) CUDA graphs by passing "
+            '--compilation-config \'{"cudagraph_mode":"PIECEWISE"}\' or eager mode.'
         )
 
 

@@ -96,17 +96,17 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 
 可选挂载 **`+ DFlash2 Diamond`**（`0-ULP`，`1.42 GiB` 草稿头）开启 `B=1` 交互提速（`1× SM120` 达 `257.8 tok/s`，`1× SM86` 达 `119.9 tok/s`）：在命令末尾追加 `--speculative-config '{"method":"dflash","model":"kuohao/SenseNova-Loop-9B-DFlash2-BitLoom-Diamond","num_speculative_tokens":7}'`（完整参数与本地挂载配方见 [Docker 部署指南](docker/README.md)）。
 
-- **海内外选源说明（重要）**：当前全部 **11 个 `kuohao/*-BitLoom-*` 官方权重仓库均托管在 ModelScope**。中国大陆使用 `BITLOOM_HUB=auto` 自动选 ModelScope；**海外网络或探活超时用户请直接显式传入 `-e BITLOOM_HUB=modelscope`**，避免静默回退 Hugging Face 返回 404。传入本地已存在目录（如 `serve /models/active`）时自动跳过公网探活。
+- **海内外选源说明（重要）**：当前全部 **11 个 `kuohao/*-BitLoom-*` 官方权重仓库均托管在 ModelScope**。中国大陆使用 `BITLOOM_HUB=auto` 自动选 ModelScope；**海外网络或探活超时（默认 `3.0s`）用户请直接显式传入 `-e BITLOOM_HUB=modelscope`**，避免回退 Hugging Face 返回 404。传入本地已存在目录（如 `serve /models/active`）且未在 `--speculative-config` 中引用远程仓库时自动跳过公网探活。
 - **`SenseNova-Loop-9B` 思考模式提示**：该模型默认开启思考模式，较短的 `max_tokens` 容易在思考阶段截断；快速连通性测试请保留示例中的 `"chat_template_kwargs":{"enable_thinking":false}`，需要深度推理时删去该项并调大 `max_tokens`。
 - **进阶部署**：`SenseNova-Loop-9B + DFlash2 Diamond`、`Qwen4-35B-A3B Gold + RAM PLE`、`Gemma 4 31B-it Gold`（`TP=2 + MTP=2`）、`Gemma 4 26B`（`MTP=2` / 双卡 `EP=2`）、纯离线与 `docker compose` 模板见 [Docker 部署指南](docker/README.md)。
 
 ### 离线打包自己的 BF16 模型（免校准集 CLI）
 
-> **公开仓同样支持 GPU 加速打包：** 公开 Open-Core 仓库虽不含私有 CUDA 源码（`csrc/`），但离线打包器支持**纯 PyTorch GPU 加速**。推荐使用 `uv sync --package bitloom-packer --extra gpu` 安装依赖（仅执行 `uv sync` 默认走纯 CPU NumPy，小模型可跑但 `9B`–`31B` 耗时较长）。
+> **公开仓同样支持 GPU 加速打包：** 公开 Open-Core 仓库虽不含私有 CUDA 源码（`csrc/`），但离线打包器支持**纯 PyTorch GPU 加速**。推荐使用 `uv sync --extra gpu` 安装依赖（仅执行 `uv sync` 默认走纯 CPU NumPy，小模型可跑但 `9B`–`31B` 耗时较长）。
 
 ```bash
 # 推荐：安装纯 PyTorch GPU 加速依赖（公开仓直接可用）
-uv sync --package bitloom-packer --extra gpu
+uv sync --extra gpu
 # 或仅安装纯 CPU 最小环境（小模型 / CI）：
 # uv sync
 
@@ -135,7 +135,7 @@ uv run --no-sync bitloom inspect /path/to/model-BitLoom-Gold
 
 | 状态 | ModelScope 公开仓库 | 档位 | 体积 | 说明 |
 | :--- | :--- | :---: | :---: | :--- |
-| **已上线** | [`kuohao/Qwen4-35B-A3B-BitLoom-Gold`](https://modelscope.cn/models/kuohao/Qwen4-35B-A3B-BitLoom-Gold) | Gold | `25.19 GiB` + PLE | **头牌主力 #1**：256 专家 MoE + 内存/傲腾 PLE（实驻 `23.79 GiB`，单卡 `SM120` 跑通 `128K`；`transformers 5.25.1` 临时配置映射见 [Docker 部署指南](docker/README.md#22-qwen4-35b-a3b-gold--ram-ple-1-sm120-32-gb-128k)） |
+| **已上线** | [`kuohao/Qwen4-35B-A3B-BitLoom-Gold`](https://modelscope.cn/models/kuohao/Qwen4-35B-A3B-BitLoom-Gold) | Gold | `25.19 GiB` + PLE | **头牌主力 #1**：256 专家 MoE + 内存/傲腾 PLE（实驻 `23.79 GiB`，单卡 `SM120` 跑通 `128K`；详见 [Docker 部署指南](docker/README.md#22-qwen4-35b-a3b-gold--ram-ple-1-sm120-32-gb-128k)） |
 | **权重已上线（待 vLLM 接入）** | [`kuohao/Qwen4-35B-A3B-Dflash2-BitLoom-Diamond`](https://modelscope.cn/models/kuohao/Qwen4-35B-A3B-Dflash2-BitLoom-Diamond) | Diamond | `0.62 GiB` | Qwen4-35B DFlash2 0-ULP 草稿头 *（权重已发布，待上游 vLLM `Qwen4Exp` 开放 proposer 接入）* |
 | **已上线** | [`kuohao/SenseNova-Loop-9B-BitLoom-Gold`](https://modelscope.cn/models/kuohao/SenseNova-Loop-9B-BitLoom-Gold) | Gold | `7.86 GiB`（`7.07` 显存） | **首选上手模型**：56 步循环混合架构（比 NVFP4 小 `5.1%`，当前 vLLM PR `#64832` 纯文本模式） |
 | **已上线** | [`kuohao/SenseNova-Loop-9B-DFlash2-BitLoom-Diamond`](https://modelscope.cn/models/kuohao/SenseNova-Loop-9B-DFlash2-BitLoom-Diamond) | Diamond | `1.42 GiB` | 0-ULP DFlash2 草稿头（`1× SM120` `257.8 tok/s` B1，`1× SM86` `119.9 tok/s`） |

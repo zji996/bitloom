@@ -24,6 +24,11 @@ dependencies = [
     "bitloom-vllm",
 ]
 
+[project.optional-dependencies]
+gpu = [
+    "bitloom-packer[gpu]",
+]
+
 [project.urls]
 Homepage = "https://github.com/zji996/bitloom"
 Repository = "https://github.com/zji996/bitloom"
