@@ -25,10 +25,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/bitloom/bitloom"
-Repository = "https://github.com/bitloom/bitloom"
-Issues = "https://github.com/bitloom/bitloom/issues"
-Documentation = "https://github.com/bitloom/bitloom/tree/main/docs"
+Homepage = "https://github.com/zji996/bitloom"
+Repository = "https://github.com/zji996/bitloom"
+Issues = "https://github.com/zji996/bitloom/issues"
+Documentation = "https://github.com/zji996/bitloom/tree/main/docs"
 
 [dependency-groups]
 dev = [

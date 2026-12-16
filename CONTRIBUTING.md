@@ -8,7 +8,7 @@ BitLoom is organized as a `uv` multi-package workspace:
 
 - `packages/core` (`bitloom-core`): Zero-dependency pure-Python IR schema, reference bit-packing, and capability registry.
 - `packages/packer` (`bitloom-packer`): Calibration-free weight analysis, SINQ normalization, offline encoders, and the `bitloom` CLI.
-- `packages/kernels` (`bitloom-kernels`): Cross-generation fused CUDA kernels (`escape_int6`/`escape_int7`, `bitmap_bf16`, `bitmap_fp8`, `qat_mxfp4`, `afp8_prefill`) and dispatcher.
+- `packages/kernels` (`bitloom-kernels`): Cross-generation fused CUDA kernels (`lut5_sel`, `lut4_silver`, `escape_int6`/`escape_int7`, `bitmap_bf16`, `bitmap_fp8`, `qat_mxfp4`, `afp8_prefill`) and dispatcher.
 - `packages/vllm-plugin` (`bitloom-vllm`): Out-of-Tree vLLM quantization plugin and compatibility layer.
 
 ## Development Setup
@@ -51,7 +51,7 @@ ITERATION_SPEED_FORCE=1 ./scripts/verify.sh
 
 1. **Zero heavy top-level imports**: Importing `bitloom_core`, `bitloom_packer`, `bitloom_kernels`, or `bitloom_vllm` at top level must never eagerly import `torch`, `vllm`, `safetensors`, or `transformers`.
 2. **Sanitization guard**: Never commit private IP addresses, personal filesystem paths (`/home/<user>`, internal mounts), internal hostnames, or credentials. `scripts/check_sanitization.py` enforces this automatically in `./scripts/check.sh`.
-3. **Single-path `WxA16` & BitLoom Gold principles**: Keep changes aligned with the architecture invariants in `AGENTS.md` and `docs/decision/INDEX.md`.
+3. **Single-path `WxA16` & BitLoom Gold principles**: Keep changes aligned with the architecture invariants in [`README.md`](README.md), [`docker/README.md`](docker/README.md), and [`docs/reference/format-spec.md`](docs/reference/format-spec.md).
 4. **Python 3.10+ compatibility**: Keep library code compatible with Python 3.10–3.12+.
 
 ## Licensing

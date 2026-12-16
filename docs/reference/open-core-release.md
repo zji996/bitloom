@@ -10,8 +10,8 @@ BitLoom 采用「**开放标准与全栈工具链开源（Apache-2.0）+ 手调�
 
 | 层级 | 包含资产 | 协议与分发方式 |
 | :--- | :--- | :--- |
-| **公开层（Apache-2.0，单向白名单导出）** | `packages/core/`（Format v1/v2 IR 与位级参考编解码）、`packages/packer/`（免校准体检、SINQ、非线性 RD 与 `pack-gold --format-version 0.2`）、`packages/vllm-plugin/`（Out-of-Tree vLLM 插件、`EP=2` 均衡、`Auto-KV`、Optane KV 与 `compat/`）、`packages/kernels/src/`（Python API、`<2 ms` 能力探针、CPU 参考与预编译 `.so` 加载器）、`docker/`（含 14 文件纯 Python `vllm-bitloom` 补丁与 Compose）、默认英文 [`README.md`](../../README.md) + 中文 [`README_ZH.md`](../../README_ZH.md)（独立中英 10 张高分辨大片）、[`docs/DESIGN.md`](../DESIGN.md)、`bench/`、`benchmarks/`、`eval/`、公开参考文档、交互说明页与 `release/` 首发素材 | 公开 Git 仓库（零私有历史单 commit 导出），任何人可自由压缩新模型、复现评测或集成标准格式 |
-| **闭源护城河层（仅留私有主仓，严禁导出）** | `packages/kernels/csrc/**`（Ampere SM86 / Ada SM89 / Hopper SM90 / Blackwell SM120 融合 CUDA/PTX 内核源码）以及内部治理资产（`AGENTS.md`、`docs/current.md`、`docs/roadmap.md`、`docs/decision/**`、`docs/reference/open-source-readiness.md`、`.local/**`、`.repo-governance.json`、完整私有 Git 历史） | 面向个人与社区用户通过官方 `bitloom/vllm-bitloom` Docker 运行时镜像或预编译多架构 `.so` fatbin 免费使用；商业集成、二次分发或内核源码接入需商业授权 |
+| **公开层（Apache-2.0，单向白名单导出）** | `packages/core/`（统一格式 IR 与位级参考编解码）、`packages/packer/`（免校准体检、`pack-gold` / `pack-silver` / `inspect` 与纯 PyTorch GPU 加速打包）、`packages/vllm-plugin/`（Out-of-Tree `vLLM 0.35.0` 插件、`EP=2` 均衡、`Auto-KV`、Optane/RAM PLE 与 `compat/`）、`packages/kernels/src/`（Python API、`<2 ms` 能力探针、CPU 参考与预编译 `.so` 加载器）、`docker/`（含 27 文件纯 Python `vllm-bitloom` 补丁与 Compose）、默认英文 [`README.md`](../../README.md) + 中文 [`README_ZH.md`](../../README_ZH.md)、[`docs/DESIGN.md`](../DESIGN.md)、`bench/`、`benchmarks/`、`eval/`、公开参考文档、交互说明页与 `release/` 首发素材 | 公开 Git 仓库（[`https://github.com/zji996/bitloom`](https://github.com/zji996/bitloom)，零私有历史单 commit 导出），任何人可自由压缩新模型、复现评测或集成标准格式 |
+| **闭源护城河层（仅留私有主仓，严禁导出）** | `packages/kernels/csrc/**`（`SM80 / SM86 / SM89 / SM90 / SM120` 融合 CUDA/PTX 内核源码）以及内部治理资产（`AGENTS.md`、`docs/current.md`、`docs/roadmap.md`、`docs/decision/**`、`docs/reference/open-source-readiness.md`、`.local/**`、`.repo-governance.json`、完整私有 Git 历史） | 面向个人与社区用户通过官方 `ghcr.io/zji996/vllm-bitloom:v0.35.0` Docker 运行时镜像或预编译多架构 `.so` fatbin 免费使用；商业集成、二次分发或内核源码接入需商业授权 |
 
 ---
 
@@ -24,9 +24,9 @@ BitLoom 采用「**开放标准与全栈工具链开源（Apache-2.0）+ 手调�
    - 环境变量 `BITLOOM_JIT_CACHE_DIR`；
    - 包内目录 `bitloom_kernels/_prebuilt/`。
 2. **ABI 与架构核验**：存在 `manifest.json` 时严格校验目标 GPU SM 覆盖、PyTorch `major.minor` 与 CUDA `major` 版本；在无 `csrc/` 的公开树中跳过源码哈希校验并直接经 `torch.ops.load_library` 加载；既无预编译 `.so` 也无 `csrc/` 时抛出清晰指引错误（提示设置 `BITLOOM_PREBUILT_KERNELS_DIR` 或拉取官方镜像）。
-3. **Docker 构建边界与 `bitloom/vllm-bitloom:v2` 实测验收**：[`docker/Dockerfile.vllm-bitloom`](../../docker/Dockerfile.vllm-bitloom) 在公开仓中面向**拉取官方预编译 `bitloom/vllm-bitloom:v2`（同时保留 `:v0.34.0-v2` / `:v0.34.0` 标签）运行时镜像**或结合预编译 fatbin 部署；从零执行 `builder` / `dev` 阶段编译 fatbin 需使用包含 `packages/kernels/csrc/` 的授权源码树（缺少 `csrc/` 时 `builder` 阶段自动 fail-fast 报错提示）。最新 `:v2` 镜像已通过全栈验收（见 [`2026-12-13-docker-v2-fatbin-verify.md`](../../benchmarks/results/2026-12-13-docker-v2-fatbin-verify.md)）：
-   - **5-SM 全量预编译零 `csrc/`**：5 套扩展内嵌 `sm_80;sm_86;sm_89;sm_90;sm_120` cubin（`cuobjdump` 全量核验），镜像层与文件系统 **0 个 `.cu/.cuh/.cpp/csrc`** 文件；
-   - **轻量增量与极速冷启动**：相对上游 `vllm/vllm-openai:v0.34.0` 净增仅 **`+140.9 MiB`**（`135.9 MiB` fatbin + `~5.0 MiB` 纯 Python wheels 与 14 文件 overlay），无 `nvcc` 隔离环境下 `import + 5 扩展加载` 仅 **`140.6 ms`**，全部 **25 个 `torch.ops.bitloom.*` 算子**（含全部 Format v2 核）实机数值核验通过。
+3. **Docker 构建边界与 `ghcr.io/zji996/vllm-bitloom:v0.35.0` 运行时**：[`docker/Dockerfile.vllm-bitloom`](../../docker/Dockerfile.vllm-bitloom) 在公开仓中面向**拉取官方预编译 `ghcr.io/zji996/vllm-bitloom:v0.35.0` 运行时镜像**或结合预编译 fatbin 部署；从零执行 `builder` / `dev` 阶段编译 fatbin 需使用包含 `packages/kernels/csrc/` 的授权源码树（缺少 `csrc/` 时 `builder` 阶段自动 fail-fast 报错提示）。当前 `:v0.35.0` 镜像基于 `vllm/vllm-openai:v0.35.0`，内置：
+   - **5-SM 全量预编译零 `csrc/`**：全部 **7 套预编译扩展 / 30 ops**（`lut5_sel`、`lut4_silver`、`escape_int6`、`bitmap_bf16`、`bitmap_fp8`、`afp8_prefill`、`qat_mxfp4`）内嵌 `sm_80;sm_86;sm_89;sm_90;sm_120` cubin，镜像层与文件系统 **0 个 `.cu/.cuh/.cpp/csrc`** 文件；
+   - **27 文件纯 Python overlay 与自动选源**：启动期 `<30 ms` 完成 SHA-256 overlay 校验，支持 `BITLOOM_HUB=auto|modelscope|huggingface` 与 `VLLM_BITLOOM_AUTO_KV=fill`（早期 `:v2` 预编译基线验收见 [`2026-12-13-docker-v2-fatbin-verify.md`](../../benchmarks/results/2026-12-13-docker-v2-fatbin-verify.md)）。
 
 ---
 
