@@ -1,0 +1,162 @@
+{
+  "date": "2026-12-17",
+  "task_id": "W166",
+  "scope": "capacity-only-0ulp-lossless-audit",
+  "model": {
+    "name": "DeepSeek-V4.1-Flash-1214",
+    "source_repo": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "release_name": "DeepSeek-V4.1-Flash-1214-BitLoom-Diamond",
+    "release_archive_dir": "bitloom-release/DeepSeek-V4.1-Flash-1214-BitLoom-Diamond",
+    "architecture": "DeepseekV41ForCausalLM",
+    "config_byte_identical_to_1017": true,
+    "source_repo_files": 86,
+    "source_safetensors_shards": 48,
+    "source_index_tensors": 96085,
+    "source_safetensors_file_bytes": 510296712944,
+    "source_safetensors_file_gb": 510.3,
+    "source_safetensors_file_gib": 475.25,
+    "source_repo_total_bytes": 510311320673,
+    "total_params": 763061629440,
+    "gpu_resident_params": 566447779840,
+    "host_offload_engram_params": 196613849600
+  },
+  "pack_config": {
+    "tier": "diamond",
+    "format_version": "0.2",
+    "gold_version": "2.0",
+    "recipe": "deepseek-v41-lossless",
+    "lossless_transcode": true,
+    "zero_double_quant": true,
+    "max_shard_size_gb": 5.0,
+    "k_group": 256,
+    "pack_device": "cpu",
+    "peak_gpu_memory_mib": 0,
+    "engram_layer_ids": [1, 14],
+    "resumed_units": 0
+  },
+  "output_archive": {
+    "safetensors_shards": 474,
+    "gpu_resident_shards": 88,
+    "host_offload_engram_shards": 386,
+    "safetensors_file_bytes": 480809903709,
+    "safetensors_file_gb": 480.81,
+    "safetensors_file_gib": 447.79,
+    "total_archive_files": 510,
+    "sha256sums_entries": 481,
+    "sha256sums_verified_ok": 481
+  },
+  "verification": {
+    "packed_escape_int7_layers": 0,
+    "lossy_layers": 0,
+    "zero_ulp_roundtrip_samples": {
+      "qat_mxfp4_v2": "9/9 PASS (0-ULP bit-exact)",
+      "bitmap_fp8_gpu": "7/7 PASS (0-ULP bit-exact)",
+      "bitmap_fp8_engram": "6/6 PASS (0-ULP bit-exact)",
+      "bitmap_bf16_v2": "8/8 PASS (0-ULP bit-exact)",
+      "passthrough": "7/7 PASS (0-ULP bit-exact)",
+      "total": "37/37 PASS"
+    }
+  },
+  "capacity_ledger": {
+    "total_original_tensor_bytes": 510286023000,
+    "total_original_tensor_gb": 510.29,
+    "total_original_tensor_gib": 475.24,
+    "total_packed_tensor_bytes": 480781408349,
+    "total_packed_tensor_gb": 480.78,
+    "total_packed_tensor_gib": 447.76,
+    "total_savings_bytes": 29504614651,
+    "total_savings_gb": 29.5,
+    "total_savings_gib": 27.48,
+    "total_savings_pct": 5.78,
+    "overall_compression_ratio": 1.0614,
+    "gpu_resident": {
+      "units": 48494,
+      "params": 566447779840,
+      "original_bytes": 307527990600,
+      "original_gb": 307.53,
+      "original_gib": 286.41,
+      "packed_bytes": 294792477359,
+      "packed_gb": 294.79,
+      "packed_gib": 274.55,
+      "savings_bytes": 12735513241,
+      "savings_gb": 12.74,
+      "savings_gib": 11.86,
+      "savings_pct": 4.14,
+      "compression_ratio": 1.0432
+    },
+    "host_offload_engram": {
+      "layers": 2,
+      "chunks": 386,
+      "params": 196613849600,
+      "original_bytes": 202758032400,
+      "original_gb": 202.76,
+      "original_gib": 188.83,
+      "packed_bytes": 185988930990,
+      "packed_gb": 185.99,
+      "packed_gib": 173.22,
+      "savings_bytes": 16769101410,
+      "savings_gb": 16.77,
+      "savings_gib": 15.62,
+      "savings_pct": 8.27,
+      "effective_bpw": 7.5677,
+      "compression_ratio": 1.0902
+    },
+    "primitives": {
+      "qat_mxfp4_v2": {
+        "layers": 47232,
+        "experts": 47232,
+        "params": 557171343360,
+        "original_bytes": 295997276160,
+        "packed_bytes": 285127899048,
+        "savings_bytes": 10869377112,
+        "savings_pct": 3.67,
+        "effective_bpw": 4.0939,
+        "compression_ratio": 1.0381
+      },
+      "bitmap_fp8_gpu": {
+        "layers": 355,
+        "params": 7401373696,
+        "original_bytes": 7408601600,
+        "packed_bytes": 6718342885,
+        "savings_bytes": 690258715,
+        "savings_pct": 9.32,
+        "effective_bpw": 7.2617,
+        "compression_ratio": 1.1027
+      },
+      "bitmap_fp8_engram": {
+        "layers": 2,
+        "chunks": 386,
+        "params": 196613849600,
+        "original_bytes": 202758032400,
+        "packed_bytes": 185988930990,
+        "savings_bytes": 16769101410,
+        "savings_pct": 8.27,
+        "effective_bpw": 7.5677,
+        "compression_ratio": 1.0902
+      },
+      "bitmap_bf16_v2": {
+        "layers": 135,
+        "params": 1875062784,
+        "original_bytes": 3750125568,
+        "packed_bytes": 2574248154,
+        "savings_bytes": 1175877414,
+        "savings_pct": 31.36,
+        "effective_bpw": 10.9831,
+        "compression_ratio": 1.4568
+      },
+      "escape_int7_v2": {
+        "layers": 0,
+        "params": 0,
+        "original_bytes": 0,
+        "packed_bytes": 0,
+        "effective_bpw": 0.0,
+        "compression_ratio": 0.0
+      },
+      "passthrough": {
+        "tensors": 772,
+        "gpu_resident_bytes": 371987272,
+        "host_offload_engram_bytes": 0
+      }
+    }
+  }
+}
