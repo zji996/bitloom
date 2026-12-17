@@ -9,9 +9,8 @@
 </p>
 
 <p align="center">
-  <strong>让你的显卡装下更大的模型。</strong><br/>
-  BitLoom 是面向 <strong>vLLM 0.35.0</strong> 的权重压缩与融合推理引擎，免校准集、免本地编译 CUDA。<br/>
-  让 <strong>Qwen4-35B-A3B Gold</strong>（256 专家 MoE，<code>23.77 GiB</code> 显存 + <code>19.07 GiB</code> Diamond FP8 内存 PLE）在单张 <strong>32 GB SM120</strong> 上以原生 <strong>FULL CUDA Graph</strong> 完整跑通 <strong>128K</strong>（<strong>228.4 tok/s B1</strong>，<strong>反超 NVFP4 +36.4%</strong> · <strong>657.7 B8</strong> · <strong>8/8 全通过</strong>）；将 <strong>SenseNova-Loop-9B Gold</strong> 压至 <strong>7.07 GiB</strong> 常驻（比 4-bit NVFP4 更小，<strong>KL 误差低 2.48×–3.43×</strong>），在 <code>1× SM120</code> 上全面压制 NVFP4（<strong>643.3 tok/s B8</strong> · <strong>62.6 ms 首字</strong> · <strong>257.8 tok/s B1+DFlash2</strong>），并在 BF16 直接 OOM 的 <code>1× SM86 (20 GB)</code> 上解锁 <strong>128K 裸跑 / 64K+DFlash2</strong>；同时在 <strong>Gemma 4 31B-it Gold</strong>（<code>20.55 GiB</code>，比 NVFP4 更小，<code>2× SM86 TP=2</code> <strong>8/8 VQA 全通过</strong>）与 <strong>Gemma 4 26B</strong>（Gold/Silver，三架构 <strong>111/111 全通过</strong>、<code>2× SM86</code> <strong>845.8 tok/s B8</strong>）稳定验证。
+  <strong>打破「精度 × 容量 × 速度」量化不可能三角。</strong><br/>
+  5-bit 级近 BF16 保真度、比 4-bit NVFP4 更小的整机显存、追平甚至反超 NVFP4 的推理速度——免校准集、免本地编译、一行 Docker 直跑 <strong>vLLM 0.35.0</strong>。
 </p>
 
 <p align="center">
@@ -23,14 +22,48 @@
 
 <p align="center">
   <a href="https://aiatechco.com/bitloom.html">官网介绍</a> ·
+  <a href="#破局量化不可能三角">破局不可能三角</a> ·
+  <a href="#三档正交体系主推-bitloom-gold">三档体系</a> ·
   <a href="#按显存选模型">按显存选模型</a> ·
-  <a href="#一条命令启动免本地编译自动选源">一键 Docker 启动</a> ·
+  <a href="#一条命令启动免本地编译自动选源">一键 Docker</a> ·
   <a href="#modelscope-公开权重下载">ModelScope 权重</a> ·
-  <a href="#2-三方实测对决bitloom-vs-nvfp4-vs-bf16">完整实测</a> ·
+  <a href="#完整实测对决bitloom-vs-nvfp4-vs-bf16">完整实测</a> ·
   <a href="docker/README.md">Docker 部署指南</a>
 </p>
 
 ![BitLoom 发布主视觉](docs/assets/hero-bitloom-zh.jpg)
+
+- **`SenseNova-Loop-9B`（56 步循环）**：常驻 **`7.07 GiB`**（**比 4-bit NVFP4 `9.91 GiB` 还省 `2.84 GiB`**），全词表 KL 误差低 **`2.48×–3.43×`**、中文 `tech_zh` Top-1 领先 **`+12.54 pp`**；`1× SM120` 裸跑 B8 反超 **`+5.1%`（`643.3 tok/s`）**、挂 `DFlash2 Diamond` 单流 **`257.8 tok/s`（`+17.4%`）**；`1× SM86 (20 GB)` BF16 直接 OOM，Gold + DFlash2 解锁 `64K`（KV 多 `+83.4%`）。
+- **`Qwen4-35B-A3B`（256E MoE + Host PLE）**：GPU `63.92 → 23.77 GiB` + `19.07 GiB` Diamond FP8 PLE（`31.57 dB`，总盘 `44.27 GiB` 净瘦身 `-20.48 GB`）；单卡 `SM120` 解锁原生 `FULL` CUDA Graph，**`B1 228.4 tok/s` 反超 `RadixArk NVFP4` `+36.4%`**、`B8 657.7 tok/s`（`96.6%`）、**`8/8 (100%) PASS`**。
+- **`Gemma 4 31B & 26B` + `Qwen3.5-4B`**：31B **`20.55 GiB`**（比 4-bit NVFP4 还小 **`1.15 GiB`**，`2× SM86` `8/8 VQA` / `83.71%` MTP=2）；26B 双卡 `SM86` 定长 Silver **`845.8 tok/s B8` / `463.8K KV` / `29/29 PASS`** 三线反杀 NVFP4；`Qwen3.5-4B` 单卡 `SM120` **`1,855 B8 (+8.0%)` / `18.6 ms TTFT (2.09× 快)` / KL 低 `6.68×`**。
+
+---
+
+## 破局量化不可能三角
+
+为什么现有量化路线全卡在「精度 × 容量 × 速度」的不可能三角？
+
+| 路线 | 精度 | 容量 | 速度 | 核心死穴 |
+| :--- | :---: | :---: | :---: | :--- |
+| **BF16** | 100% 原版精度 | **太大**（9B 单卡 20 GB OOM，35B 需 64 GB） | 慢（受限 HBM 带宽） | 显存门槛过高 |
+| **FP8** | 高（`~31.8 dB`） | **依然太大**（8-bit 仅省一半，26B–35B 仍难塞单卡） | 快（需 `SM89+`） | 压缩比不够，老架构缺原生 FP8 |
+| **NVFP4 / 4-bit 硬件量化** | **低（`~20 dB` 物理天花板）** | 中等（大词表不敢压，整机未必更小） | 快（16 死格子算子好写） | 56 步循环 / 中文长尾误差滚雪球（KL 差 `2.5×–6.7×`、回归掉题） |
+| **常规非标 5-bit / 熵量化** | 中高 | 较小 | **慢**（先解压回写 HBM 或核爆寄存器） | 算子难写，线上并发吞吐崩盘 |
+| **BitLoom（帕累托前沿）** | **近 BF16（`27.0–27.5 dB` + 咽喉层 `0-ULP`）** | **反杀 4-bit**（大词表 0-ULP 抠回显存） | **追平 / 反超 NVFP4** | **主动把复杂度吞进底层 0B Spill 融合 CUDA 核** |
+
+之所以存在“不可能三角”，是因为传统方案在**压低算子复杂度去迁就硬件**（16 刻度固定死格子 FP4）。**BitLoom 选择把复杂度拉到极限，换取帕累托前沿**：离线走 8 套非线性 E4M3 浮点密码本自适应查表（`Selectable LUT5`）+ BF16/FP8 指数分布 `0-ULP` 位图熵编码；在线手写纯寄存器融合 CUDA 核，边解压边直喂 Tensor Core、**零 HBM 中间回写**。借助 **6.3 Astra** 等前沿模型做底层数学推导与 PTX / 寄存器级协同调优，我们将 `SM80–SM120` 五代架构全部 7 组扩展（30 个算子、数百核入口）压至 **`0B` 栈帧 / `0B` 寄存器溢出（0B Spill）**，并预编译进零 `nvcc` 镜像，用户无需碰一行 CUDA。
+
+---
+
+## 三档正交体系（主推 `BitLoom Gold`）
+
+BitLoom 拒绝 GGUF 式多档菜单膨胀，仅提供 **3 档正交配方**——95% 场景直接选 **`BitLoom Gold`**：
+
+| 档位与定位 | 核心机制与位宽 | 适用范围与核心优势 |
+| :--- | :--- | :--- |
+| **主推默认主力 · `BitLoom Gold`** | `~5.1 bpw`（`5.09–5.14 bpw`）定长 `Selectable E4M3 LUT5`（`256 B` SMEM 码本，零变长逃逸流）+ 咽喉层 `0-ULP bitmap_bf16` | **稠密与 MoE 通用（95% 场景默认选它）**：BF16 母版免校准直压，8 套非线性密码本按每 32/64 权重自适应择优（`27.0–27.5 dB`，较 FP4 误差能量降 80%）；大词表 / LM Head 走 `0-ULP` 抠回显存，经常达成**「5-bit 精度 + 比 4-bit 更省显存 + 反超速度」**。 |
+| **无损 / 高保真天花板 · `BitLoom Diamond`** | `bitmap_bf16`（`12.1 bpw`）· `qat_mxfp4`（`4.09 bpw`）· `Diamond FP8` / `bitmap_fp8`（`~7.2 bpw`，`31.6–31.8 dB`） | **严守零二压红线与咽喉无损**：`0-ULP` 逐位无损保护大词表、MTP / DFlash2 草稿头与超级专家；绝不对原厂 ≤4-bit QAT 二次压缩（`DeepSeek-V4.1-Flash-1214` 763B 纯无损再省 `27.48 GiB`）；`Diamond FP8` 压榨高敏层、视频 DiT 与 `Qwen4-35B` Host PLE，内存砍半并解锁 `FULL` CUDA Graph。 |
+| **MoE 极限省显存档 · `BitLoom Silver`** | 路由专家定长 `lut4_silver`（`4.34375 bpw`，`64×8` 共享 E4M3 码本、零逃逸流、零 `K=704` 补零），稠密与共享 MLP 守 Gold | **显存吃紧的大 MoE 专用**：关键专家仍守 BF16，比 Gold 再省 `~1.85 GiB`（`Gemma 4 26B` 压至 `15.69 GiB`，释放 `+16.3%`–`+21.9%` KV），双卡 `SM86` 反而创下全场最高 `845.8 tok/s` 与 `463.8K KV`。纯稠密模型会自动拒绝强压 Silver 并引导使用 `bitloom pack-gold`。 |
 
 ---
 
@@ -51,8 +84,6 @@
 > - **`Qwen4-35B-A3B` Diamond FP8 PLE 与上游 `DFlash2` 边界**：已升级 **`19.07 GiB` Diamond FP8 Host PLE**（`31.57 dB` SQNR，较 BF16 净省 `20.5 GB`），在 `1× SM120 (32 GB VRAM + 62 GiB RAM)` 零绕过激活原生 `Qwen4ExpPLEFp8EmbeddingMethod` + **`FULL` CUDA Graph**，实测 **`228.4 B1 Code`（反超 RadixArk NVFP4 `+36.4%`）/ `657.7 B8` / `8/8 (100%) PASS` @ `128K`**；vLLM `0.35.0` 上游 `Qwen4Exp` 暂未开放外部 `DFlash2` proposer（`NotImplementedError`）。
 > - **`VLLM_BITLOOM_AUTO_KV=fill` 适用边界**：适合独占显卡或最后启动的服务，自动按剩余显存分配最大 KV 容量，不能承诺在任意多服务混布场景下永不 OOM。
 > - **`SM89` 说明**：已完成全部内核的 `sm_89` 零溢出编译审计与性能建模，尚缺真实 `SM89` 显卡的端到端在线实测成绩。
-
----
 
 ## 运行前提
 
@@ -105,29 +136,18 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 > **公开仓同样支持 GPU 加速打包：** 公开 Open-Core 仓库虽不含私有 CUDA 源码（`csrc/`），但离线打包器支持**纯 PyTorch GPU 加速**。推荐使用 `uv sync --extra gpu` 安装依赖（仅执行 `uv sync` 默认走纯 CPU NumPy，小模型可跑但 `9B`–`31B` 耗时较长）。
 
 ```bash
-# 推荐：安装纯 PyTorch GPU 加速依赖（公开仓直接可用）
+# 推荐：安装纯 PyTorch GPU 加速依赖（公开仓直接可用）；纯 CPU 最小环境用 uv sync
 uv sync --extra gpu
-# 或仅安装纯 CPU 最小环境（小模型 / CI）：
-# uv sync
 
-# 1. BitLoom Gold — 全模型主力旗舰（稠密模型与 MoE 均适用，小稠密模型仅用 Gold）
-uv run --no-sync bitloom pack-gold /path/to/bf16-model \
-  --output-dir /path/to/model-BitLoom-Gold
+# 1. BitLoom Gold — 主推默认主力档（稠密模型与 MoE 均适用，小稠密模型仅用 Gold）
+uv run --no-sync bitloom pack-gold /path/to/bf16-model --output-dir /path/to/model-BitLoom-Gold
 
 # 2. BitLoom Silver — MoE 路由专家专用省显存档（路由专家走定长 lut4_silver，稠密与共享 MLP 保持 Gold）
-uv run --no-sync bitloom pack-silver /path/to/bf16-moe-model \
-  --output-dir /path/to/model-BitLoom-Silver
+uv run --no-sync bitloom pack-silver /path/to/bf16-moe-model --output-dir /path/to/model-BitLoom-Silver
 
 # 3. 原始权重体检或已打包成品查验（默认输出 JSON，可选 --output-md / --output-json）
 uv run --no-sync bitloom inspect /path/to/model-BitLoom-Gold
 ```
-
-> **清晰三档体系（拒绝多档菜单膨胀）：**
-> - **BitLoom Gold** *（默认推荐主力档）*：采用定长 `Selectable E4M3 LUT5`（主干 `~5.1 bpw`，`27.0–27.5 dB`），稠密模型与 MoE 均适用；小稠密模型直接使用 Gold。
-> - **BitLoom Silver** *（MoE 路由专家专用省显存档）*：路由专家采用定长 `lut4_silver`（物理载荷 `4.34375 bpw`，零变长逃逸流、零 `K=704` 补零），稠密层与常驻共享 MLP 保持 **Gold**，关键专家保持 BF16；纯稠密模型会自动拒绝并引导使用 `bitloom pack-gold`。
-> - **BitLoom Diamond** *（无损 / FP8 上限档）*：相对原始对应数据类型逐位无损（`0-ULP`），覆盖词表/草稿头/关键专家（`bitmap_bf16`）、原厂 ≤4-bit QAT 权重（`qat_mxfp4`）以及原厂 FP8 权重（`bitmap_fp8`；从 BF16 转 FP8 时为 `31.8 dB` 高保真上限）。
-
----
 
 ## ModelScope 公开权重下载
 
@@ -149,7 +169,7 @@ uv run --no-sync bitloom inspect /path/to/model-BitLoom-Gold
 
 ---
 
-## 1. 旗舰实测权重：BitLoom vs BF16 与原厂 QAT4
+## 旗舰实测权重：BitLoom vs BF16 与原厂 QAT4
 
 ![BitLoom 旗舰实测权重体积账本](docs/assets/weights-bf16-vs-bitloom-zh.jpg)
 
@@ -164,9 +184,7 @@ uv run --no-sync bitloom inspect /path/to/model-BitLoom-Gold
 | **DeepSeek-V4.1-Flash-1214** *（763B 原厂 QAT4 · 容量）* | **Diamond `447.76 GiB`**（`274.55` 显存 + `173.22` Engram） | `475.24 GiB` 原厂 MXFP4 QAT（`286.41` 显存 + `188.83` Engram） | **纯无损再省 `27.48 GiB`（`-5.78%`）**（`0` 有损层、`481/481` SHA-256 校验通过，见 [容量清册](benchmarks/results/2026-12-17-deepseek-v41-flash-1214-diamond-inventory.md)） |
 | **MTP / DFlash2 投机草稿头** | **Diamond `1.42`** / **`0.67`** / **`0.62`** / **`0.59 GiB`** | `1.80` / `0.87` / `0.81` / `0.78 GiB` BF16 | **压缩 `1.27×–1.31×` · 100% 0-ULP 逐位无损**（`bitmap_bf16`，无接受率损失） |
 
----
-
-## 2. 三方实测对决：BitLoom vs NVFP4 vs BF16
+## 完整实测对决：BitLoom vs NVFP4 vs BF16
 
 ![BitLoom vs NVFP4 vs BF16 三架构实测对决](docs/assets/bench-bf16-nvfp4-bitloom-zh.jpg)
 
@@ -180,28 +198,17 @@ uv run --no-sync bitloom inspect /path/to/model-BitLoom-Gold
 | **Gemma 4 26B · 双卡 `2× SM86 (EP=2, MTP=2)` & 精度** | **Silver**：**`845.8 B8` · `463.8K KV` · `KL 0.0364` · `29/29`**（`15.69 GiB`）<br/>**Gold**：**`832.3 B8` · `398.7K KV` · `KL 0.0326` · `29/29`**（`17.54 GiB`） | `818.1 B8` · `380.5K KV` · `28/29`<br/>W4A16 `KL 0.0828` / W4A4 `0.1473` | OOM（`48.1 > 40 GB`） | **Gold 与定长 Silver 在吞吐、KV（`+21.9%`）、精度（KL 低 `2.27×–4.52×`）与 `29/29` 全通过（三架构 `111/111`）三线超越 NVFP4** |
 | **Qwen3.5-4B · 单卡 `SM120` & 全词表精度** *（紧凑稠密参考）* | **Gold**：**`1,855 B8` · `18.6 ms 首字` · `724K KV` · `KL 0.0166`**（`3.84 GiB`） | `1,717 B8` · `38.9 ms` · `639K`<br/>W4A4 `KL 0.1111`（`4.86 GiB`） | `915 B8` · `38.4 ms` · `501K`（`8.68 GiB`） | **紧凑稠密全指标超越 NVFP4：B8 `+8.0%`、首字快 `2.09×`、KV `+13.4%`、KL 低 `6.68×`、体积小 `21.1%`** |
 
----
-
-## 3. 工作原理：边解压边计算，省去中间显存回写
+## 融合推理架构与文档导航
 
 ![BitLoom 融合推理架构](docs/assets/arch-bitloom-zh.jpg)
 
-| BitLoom 档位 / 模块 | 实现机制 | 精度与位宽 | 工程保障 |
-| :--- | :--- | :---: | :--- |
-| **BitLoom Diamond** *（无损 / FP8 上限）* | `bitmap_bf16` · `bitmap_fp8` · `qat_mxfp4` | `12.1` / `7.2` / `4.09 bpw` · **0-ULP / `31.8 dB`** | **绝不对原厂 ≤4-bit QAT 二次压缩**；保护对精度敏感的词表、MTP/DFlash2 草稿头、关键 MoE 专家、原厂 FP8 与视频 DiT |
-| **BitLoom Gold** *（主力默认档）* | `Selectable E4M3 LUT5`（定长块 + `256 B` 共享内存码本） | **`5.09–5.14 bpw`** · **`27.0–27.5 dB`** | 无变长逃逸流、零 `K` 维补零浪费；**在寄存器内边解压边喂入 BF16 / FP8 张量核心，省去中间显存回写** |
-| **BitLoom Silver** *（MoE 省显存档）* | `lut4_silver`（`64×8` E4M3 码本、定长 `N16×K64`）+ 稠密与共享 MLP 保持 Gold | **MoE `4.34375 bpw`** · **`KL 0.0364`** | Gemma 4 26B 显存压至 `15.69 GiB`（比 Gold 省 `1.85 GiB`）、零 `K=704` 补零，**释放 `+16.3%`–`+21.9%` 额外 KV 空间** |
-| **预编译多架构扩展运行时** | 7 扩展 / 30 ops · `<2 ms` 硬件探测 · `Auto-KV=fill` | 五架构 Fatbin（`SM80–120`） | 全部核零溢出零栈帧（Gold `105/105` + Silver `69/69`），自动探测 BF16/A-FP8 预填充、自动分配剩余显存、支持内存→傲腾分级卸载 |
-
----
-
-## 4. 生产部署场景与技术文档导航
+> **预编译多架构运行时保障**：内置 **7 组扩展 / 30 ops** 覆盖 `SM80–SM120` 五代 Fatbin，全部核达成零栈帧零溢出（Gold `105/105` + Silver `69/69`，`SM86` 带宽利用率达 `89.1%`）；启动期 `<2 ms` 自动探测 BF16 / A-FP8 预填充路径，并原生支持 `Auto-KV=fill` 与内存→傲腾 PLE/Engram 分级卸载。
 
 ![BitLoom 全栈生产部署场景](docs/assets/scenarios-bitloom-zh.jpg)
 
-| 生产场景 | BitLoom 亮点 | 规范文档与实测归档 |
+| 主题 | BitLoom 核心亮点 | 官网、规范文档与实测归档 |
 | :--- | :--- | :--- |
-| **稠密、循环与 MoE 服务** | `Qwen4-35B-A3B` 单卡 `SM120` `FULL` 图 `228.4 B1`（`+36.4%` vs NVFP4、`8/8 PASS`）；`SenseNova-Loop-9B` 全面压制 NVFP4（`643.3 B8` · `257.8 B1+DF2`）；`Gemma 4 31B-it`（`20.55 GiB`）与 `Gemma 4 26B`（`845.8 B8` / `463.8K KV`）在 `2× SM86` 稳定实测 | [Qwen4-35B FP8 PLE 端到端](benchmarks/results/2026-12-17-qwen4-35b-a3b-fp8-ple-e2e-showdown.md) · [SenseNova 精度](benchmarks/results/2026-12-16-sensenova-loop-9b-pack-accuracy.md) · [SenseNova 端到端](benchmarks/results/2026-12-16-sensenova-loop-9b-e2e-showdown.md) · [Gemma 4 31B](benchmarks/results/2026-12-16-gemma4-31b-gold-pack-verify.md) · [Gold 三架构](benchmarks/results/2026-12-15-lut5-sel-gold-e2e-3arch-showdown.md) · [Silver 端到端](benchmarks/results/2026-12-15-lut4-silver-gate3-e2e.md) |
-| **格式数学与零溢出内核** | `lut5_sel` + `lut4_silver` + `bitmap_bf16` + `bitmap_fp8` + `qat_mxfp4`（跨 `SM80–SM120` 零栈帧零溢出，SM86 带宽利用率达 `89.1%`） | [精度矩阵](docs/reference/quant-precision-matrix.md) · [格式规范](docs/reference/format-spec.md) · [数学审计](docs/reference/quant-math-audit-2026-12.md) · [交互式图解](docs/explainers/quant-format.html) |
-| **Diamond 无损 QAT4 与视频 DiT** | `DeepSeek-V4.1-Flash-1214` `475.2 → 447.8 GiB`（100% 0-ULP 无损）；`MiniMax-H3` DiT `40.1 → 0.72 GB`（`44.0 TFLOPS`） | [DeepSeek-V4.1-1214 清册](benchmarks/results/2026-12-17-deepseek-v41-flash-1214-diamond-inventory.md) · [QAT4 实测](benchmarks/results/2026-12-13-w080-qat-mxfp4-bench.md) · [视频 DiT 扩展](docs/reference/dit-extension.md) · [语音 ASR/TTS 扩展](docs/reference/speech-extension.md) · [全量基准索引](benchmarks/README.md) |
-| **自动 KV、分级卸载与镜像** | 自动 `Auto-KV=fill`、内存→傲腾 PLE 分级卸载、预编译 7 扩展 / 30 ops 多架构运行时镜像（`ghcr.io/zji996/vllm-bitloom:v0.35.0`） | [Docker 部署指南](docker/README.md) · [自动 KV 容量说明](docs/reference/auto-kv-sizing.md) · [内存→傲腾分级卸载](docs/reference/engram-and-cache-architecture.md) · [视觉设计规范](docs/DESIGN.md) |
+| **产品官网与端到端实测** | `Qwen4-35B-A3B` 单卡 `SM120` `FULL` 图 `228.4 B1`（`+36.4%` vs NVFP4、`8/8 PASS`）；`SenseNova-Loop-9B` 全面压制 NVFP4；`Gemma 4 31B & 26B` 双卡 `SM86` 稳定实测 | [官网介绍](https://aiatechco.com/bitloom.html) · [全量基准索引](benchmarks/README.md) · [Qwen4 FP8 PLE](benchmarks/results/2026-12-17-qwen4-35b-a3b-fp8-ple-e2e-showdown.md) · [SenseNova 精度](benchmarks/results/2026-12-16-sensenova-loop-9b-pack-accuracy.md) / [端到端](benchmarks/results/2026-12-16-sensenova-loop-9b-e2e-showdown.md) · [Gemma 4 31B](benchmarks/results/2026-12-16-gemma4-31b-gold-pack-verify.md) · [Gold 三架构](benchmarks/results/2026-12-15-lut5-sel-gold-e2e-3arch-showdown.md) · [Silver 端到端](benchmarks/results/2026-12-15-lut4-silver-gate3-e2e.md) |
+| **格式规范与数学审计** | `lut5_sel` + `lut4_silver` + `bitmap_bf16` + `bitmap_fp8` + `qat_mxfp4`（全栈 0B Spill 融合核） | [格式规范](docs/reference/format-spec.md) · [精度矩阵](docs/reference/quant-precision-matrix.md) · [数学审计](docs/reference/quant-math-audit-2026-12.md) · [交互式图解](docs/explainers/quant-format.html) |
+| **Diamond QAT4 与多模态扩展** | `DeepSeek-V4.1-Flash-1214` `475.2 → 447.8 GiB`（100% 0-ULP 无损）；`MiniMax-H3` DiT `40.1 → 0.72 GB`（`44.0 TFLOPS`） | [DeepSeek-V4.1-1214 清册](benchmarks/results/2026-12-17-deepseek-v41-flash-1214-diamond-inventory.md) · [QAT4 实测](benchmarks/results/2026-12-13-w080-qat-mxfp4-bench.md) · [视频 DiT 扩展](docs/reference/dit-extension.md) · [语音 ASR/TTS 扩展](docs/reference/speech-extension.md) |
+| **部署镜像与 Open-Core 规范** | 预编译镜像 `ghcr.io/zji996/vllm-bitloom:v0.35.0`、`Auto-KV=fill`、内存→傲腾分级卸载与 Apache-2.0 Open-Core 发布规范 | [Docker 部署指南](docker/README.md) · [自动 KV 容量说明](docs/reference/auto-kv-sizing.md) · [内存→傲腾分级卸载](docs/reference/engram-and-cache-architecture.md) · [视觉与 Open-Core 规范](docs/DESIGN.md) |

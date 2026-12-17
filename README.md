@@ -9,9 +9,8 @@
 </p>
 
 <p align="center">
-  <strong>Run larger models on the GPU you already own.</strong><br/>
-  Calibration-free weight compression and fused GPU inference engine for <strong>vLLM 0.35.0</strong> — no calibration dataset, no local CUDA compilation.<br/>
-  Fits <strong>Qwen4-35B-A3B Gold</strong> (256E MoE, <code>23.77 GiB</code> GPU + <code>19.07 GiB</code> Diamond FP8 PLE) on a single <strong>32 GB SM120</strong> at full <strong>128K</strong> with native <strong>FULL CUDA Graphs</strong> (<strong>228.4 tok/s B1</strong>, <strong>+36.4% vs NVFP4</strong> · <strong>657.7 B8</strong> · <strong>8/8 PASS</strong>). Shrinks <strong>SenseNova-Loop-9B Gold</strong> to <strong>7.07 GiB</strong> resident (smaller than 4-bit NVFP4, <strong>2.48×–3.43× lower KL</strong>), sweeping NVFP4 on <code>1× SM120</code> (<strong>643.3 tok/s B8</strong> · <strong>62.6 ms TTFT</strong> · <strong>257.8 tok/s B1+DFlash2</strong>) and unlocking <strong>128K / 64K+DFlash2</strong> on <code>1× SM86 (20 GB)</code> where BF16 OOMs. Also proven on <strong>Gemma 4 31B-it Gold</strong> (<code>20.55 GiB</code>, smaller than NVFP4, <code>2× SM86 TP=2</code> <strong>8/8 VQA PASS</strong>) and <strong>Gemma 4 26B</strong> (Gold/Silver, <strong>111/111 PASS</strong> across 3 architectures, <strong>845.8 tok/s B8</strong> on <code>2× SM86</code>).
+  <strong>Break the "Accuracy × Footprint × Speed" quantization impossible triangle.</strong><br/>
+  5-bit near-BF16 fidelity, smaller total VRAM than 4-bit NVFP4, and NVFP4-beating inference speed — calibration-free, zero local CUDA compilation, one-command Docker on <strong>vLLM 0.35.0</strong>.
 </p>
 
 <p align="center">
@@ -23,14 +22,48 @@
 
 <p align="center">
   <a href="https://aiatechco.com/bitloom.html">Website</a> ·
+  <a href="#breaking-the-quantization-impossible-triangle">Why BitLoom</a> ·
+  <a href="#three-orthogonal-tiers-start-with-bitloom-gold">Three Tiers</a> ·
   <a href="#pick-a-model-for-your-gpu">Pick by VRAM</a> ·
   <a href="#quick-start-one-command-no-local-compilation">Quick Start</a> ·
   <a href="#prebuilt-weights-modelscope">ModelScope Weights</a> ·
-  <a href="#2-head-to-head-benchmarks-bitloom-vs-nvfp4-vs-bf16">Benchmarks</a> ·
+  <a href="#head-to-head-benchmarks-bitloom-vs-nvfp4-vs-bf16">Benchmarks</a> ·
   <a href="docker/README.md">Docker Guide</a>
 </p>
 
 ![BitLoom Launch Hero](docs/assets/hero-bitloom.jpg)
+
+- **`SenseNova-Loop-9B` (56-step looped)**: **`7.07 GiB`** resident (**`2.84 GiB` smaller than 4-bit NVFP4 `9.91 GiB`**), **`2.48×–3.43×`** lower full-vocab KL, **`+12.54 pp`** Chinese `tech_zh` Top-1 lead; beats NVFP4 bare B8 by **`+5.1%` (`643.3 tok/s`)** on `1× SM120` and hits **`257.8 tok/s` (`+17.4%`)** B1 with `DFlash2 Diamond`; unlocks `64K` (`+83.4%` KV) on `1× SM86 (20 GB)` where BF16 OOMs.
+- **`Qwen4-35B-A3B` (256E MoE + Host PLE)**: GPU `63.92 → 23.77 GiB` + `19.07 GiB` Diamond FP8 PLE (`31.57 dB`, `44.27 GiB` total, `-20.48 GB` net shrink); unlocks native `FULL` CUDA Graphs on `1× SM120`, hitting **`228.4 tok/s B1` (`+36.4%` over `RadixArk NVFP4`)**, `657.7 tok/s B8` (`96.6%`), and **`8/8 (100%) PASS`**.
+- **`Gemma 4 31B & 26B` + `Qwen3.5-4B`**: 31B **`20.55 GiB`** (**`1.15 GiB` smaller than 4-bit NVFP4**, `2× SM86` `8/8 VQA` / `83.71%` MTP=2); 26B fixed-width Silver on `2× SM86` sweeps NVFP4 at **`845.8 tok/s B8` / `463.8K KV` / `29/29 PASS`**; `Qwen3.5-4B` on `1× SM120` hits **`1,855 B8 (+8.0%)` / `18.6 ms TTFT (2.09× faster)` / `6.68×` lower KL**.
+
+---
+
+## Breaking the Quantization Impossible Triangle
+
+Why are existing quantization paths stuck inside the "Accuracy × Footprint × Speed" triangle?
+
+| Approach | Accuracy | Footprint | Speed | Fatal Bottleneck |
+| :--- | :---: | :---: | :---: | :--- |
+| **BF16** | 100% Master | **Too large** (9B OOMs 20 GB; 35B needs 64 GB) | Slow (HBM-bandwidth bound) | Prohibitive VRAM entry barrier |
+| **FP8** | High (`~31.8 dB`) | **Still too large** (8-bit halves size; 26B–35B still tight) | Fast (needs `SM89+`) | Insufficient compression; older GPUs lack native FP8 |
+| **NVFP4 / 4-bit Hardware Quant** | **Low (`~20 dB` ceiling)** | Medium (large vocabs left unshrunk; not always smaller) | Fast (fixed 16-level grid is easy to code) | Error snowballs on 56-step loops & Chinese long-tail (`2.5×–6.7×` worse KL, regression drops) |
+| **Conventional Non-Std 5-bit / Entropy** | Med-High | Smaller | **Slow** (HBM writeback or register-spilling kernels) | Hard to fuse; online batched throughput collapses |
+| **BitLoom (Pareto Frontier)** | **Near-BF16 (`27.0–27.5 dB` + `0-ULP` throats)** | **Beats 4-bit** (`0-ULP` vocab reclaims VRAM) | **Matches / beats NVFP4** | **Absorbs complexity into 0B-Spill fused CUDA kernels** |
+
+The impossible triangle exists because legacy formats **dumb down kernel complexity to fit rigid hardware grids** (16 fixed FP4 levels). **BitLoom pushes kernel complexity to the limit to win the Pareto frontier**: offline, 8 nonlinear E4M3 floating-point codebooks adapt per block (`Selectable LUT5`) alongside `0-ULP` BF16/FP8 exponent bitmap entropy coding; online, hand-crafted register-resident fused CUDA kernels decompress directly into Tensor Cores with **zero HBM intermediate writeback**. Co-optimized at the math, PTX, and register level with frontier models including **6.3 Astra**, all 7 extensions (30 ops, hundreds of kernel entry points) across five architectures (`SM80–SM120`) achieve **`0B` stack frame / `0B` register spill (0B Spill)** and ship precompiled in a zero-`nvcc` runtime image — zero CUDA required from users.
+
+---
+
+## Three Orthogonal Tiers (Start with `BitLoom Gold`)
+
+BitLoom rejects GGUF-style menu bloat with **3 clean orthogonal tiers** — 95% of workloads simply pick **`BitLoom Gold`**:
+
+| Tier & Role | Mechanism & Bitwidth | Best For & Key Advantage |
+| :--- | :--- | :--- |
+| **Default Flagship · `BitLoom Gold`** | `~5.1 bpw` (`5.09–5.14 bpw`) fixed-width `Selectable E4M3 LUT5` (`256 B` SMEM codebook, zero escape stream) + `0-ULP bitmap_bf16` throats | **Universal for Dense & MoE (default for 95% of runs)**: calibration-free direct pack from BF16 master, choosing the best of 8 nonlinear codebooks per 32/64 weights (`27.0–27.5 dB`, 80% less error energy than FP4); `0-ULP` vocab/LM Head reclaims VRAM to deliver **5-bit fidelity + smaller VRAM than 4-bit + faster speed**. |
+| **Lossless / High-Fidelity Ceiling · `BitLoom Diamond`** | `bitmap_bf16` (`12.1 bpw`) · `qat_mxfp4` (`4.09 bpw`) · `Diamond FP8` / `bitmap_fp8` (`~7.2 bpw`, `31.6–31.8 dB`) | **Never double-quantizes ≤4-bit QAT & keeps throats bit-exact**: `0-ULP` protection for large vocabs, MTP / DFlash2 draft heads, and super experts; shrinks `DeepSeek-V4.1-Flash-1214` (763B QAT4) by another `27.48 GiB` losslessly; `Diamond FP8` halves `Qwen4-35B` Host PLE RAM and unlocks native `FULL` CUDA Graphs. |
+| **MoE Compact VRAM Tier · `BitLoom Silver`** | Fixed-width `lut4_silver` on routed MoE experts (`4.34375 bpw`, `64×8` shared E4M3 codebook, zero escape stream, zero `K=704` pad); Dense & Shared MLP stay Gold | **VRAM-constrained large MoE models**: critical experts stay BF16, saving another `~1.85 GiB` vs Gold (`Gemma 4 26B` down to `15.69 GiB`, `+16.3%`–`+21.9%` KV) while setting the top `845.8 tok/s B8` & `463.8K KV` on `2× SM86`. Pure-dense models are refused and guided to `bitloom pack-gold`. |
 
 ---
 
@@ -51,8 +84,6 @@
 > - **`Qwen4-35B-A3B` Diamond FP8 PLE & upstream `DFlash2` boundary:** Upgraded to **`19.07 GiB` Diamond FP8 Host PLE** (`31.57 dB` SQNR, `-20.5 GB` vs BF16), unlocking native `Qwen4ExpPLEFp8EmbeddingMethod` + **`FULL` CUDA Graphs** on `1× SM120 (32 GB VRAM + 62 GiB RAM)` at **`228.4 B1 Code` (`+36.4%` vs RadixArk NVFP4) / `657.7 B8` / `8/8 PASS` @ `128K`**. Upstream vLLM `0.35.0` `Qwen4Exp` does not yet expose an external `DFlash2` proposer (`NotImplementedError`).
 > - **`VLLM_BITLOOM_AUTO_KV=fill`** automatically sizes KV cache to fill remaining VRAM; it is designed for dedicated GPUs (or the last service started on a shared GPU) and cannot guarantee zero-OOM under arbitrary concurrent workloads.
 > - **`SM89`** passes full zero-spill compilation audits across all kernels, but end-to-end live serving numbers on `SM89` hardware are not yet measured.
-
----
 
 ## Prerequisites
 
@@ -105,29 +136,18 @@ Optional **`+ DFlash2 Diamond`** (`0-ULP`, `1.42 GiB` draft) for `B=1` interacti
 > **GPU-Accelerated Packing on the Public Repo:** Even though the public Open-Core repository omits proprietary CUDA sources (`csrc/`), the offline packer supports **pure-PyTorch GPU acceleration**. Install with `uv sync --extra gpu` for fast GPU packing (plain `uv sync` installs pure-CPU NumPy only — fine for small models, but slow for `9B`–`31B` checkpoints).
 
 ```bash
-# Recommended: pure-PyTorch GPU acceleration (works directly on the public Open-Core repo)
+# Recommended: pure-PyTorch GPU acceleration (works directly on the public Open-Core repo; CPU-only: uv sync)
 uv sync --extra gpu
-# Or CPU-only minimal install (small models / CI):
-# uv sync
 
 # 1. BitLoom Gold — default flagship tier for both Dense and MoE models
-uv run --no-sync bitloom pack-gold /path/to/bf16-model \
-  --output-dir /path/to/model-BitLoom-Gold
+uv run --no-sync bitloom pack-gold /path/to/bf16-model --output-dir /path/to/model-BitLoom-Gold
 
 # 2. BitLoom Silver — MoE-only compact tier (fixed-width lut4_silver routed experts; Dense & Shared MLP stay Gold)
-uv run --no-sync bitloom pack-silver /path/to/bf16-moe-model \
-  --output-dir /path/to/model-BitLoom-Silver
+uv run --no-sync bitloom pack-silver /path/to/bf16-moe-model --output-dir /path/to/model-BitLoom-Silver
 
 # 3. Inspect raw weights or verify a packed BitLoom checkpoint (prints JSON; optional --output-md / --output-json)
 uv run --no-sync bitloom inspect /path/to/model-BitLoom-Gold
 ```
-
-> **Three Clean Tiers (Zero Menu Bloat):**
-> - **BitLoom Gold** *(Default Flagship)* — Fixed-width `Selectable E4M3 LUT5` (`~5.1 bpw`, `27.0–27.5 dB`). Use for all Dense models and as the accuracy-first default for MoE models.
-> - **BitLoom Silver** *(MoE Compact Tier)* — Fixed-width `lut4_silver` on routed MoE experts (`4.34375 bpw` payload+selector, zero variable-length escape stream, zero `K=704` padding), while keeping Dense/Shared MLP at **Gold** and critical experts at BF16. Pure-dense models are intentionally refused and guided to `bitloom pack-gold`.
-> - **BitLoom Diamond** *(Lossless / FP8 Ceiling)* — Bit-exact `0-ULP` preservation relative to native source dtypes (`bitmap_bf16` for embeddings/draft heads/critical experts, `qat_mxfp4` for native ≤4-bit QAT weights, and `bitmap_fp8` for native FP8 weights or `31.8 dB` high-fidelity BF16-to-FP8 layers).
-
----
 
 ## Prebuilt Weights (ModelScope)
 
@@ -149,7 +169,7 @@ All **11 official `kuohao/*-BitLoom-*` repositories** are hosted on ModelScope. 
 
 ---
 
-## 1. Packed Weight Footprint: BitLoom vs BF16 & Native QAT4
+## Packed Weight Footprint: BitLoom vs BF16 & Native QAT4
 
 ![BitLoom Flagship Packed Weights](docs/assets/weights-bf16-vs-bitloom.jpg)
 
@@ -164,9 +184,7 @@ All **11 official `kuohao/*-BitLoom-*` repositories** are hosted on ModelScope. 
 | **DeepSeek-V4.1-Flash-1214** *(763B QAT4 · Capacity)* | **Diamond `447.76 GiB`** (`274.55` GPU + `173.22` Engram) | `475.24 GiB` Official MXFP4 QAT (`286.41` GPU + `188.83` Engram) | **`-27.48 GiB` (`-5.78%`) 100% 0-ULP lossless** (`0` lossy layers, `481/481` SHA-256 OK, [Inventory](benchmarks/results/2026-12-17-deepseek-v41-flash-1214-diamond-inventory.md)) |
 | **MTP / DFlash2 Speculative Drafts** | **Diamond `1.42`** / **`0.67`** / **`0.62`** / **`0.59 GiB`** | `1.80` / `0.87` / `0.81` / `0.78 GiB` BF16 | **`1.27×–1.31×` smaller · 100% 0-ULP bit-exact** (`bitmap_bf16`, zero acceptance loss) |
 
----
-
-## 2. Head-to-Head Benchmarks: BitLoom vs NVFP4 vs BF16
+## Head-to-Head Benchmarks: BitLoom vs NVFP4 vs BF16
 
 ![BitLoom vs NVFP4 vs BF16 3-Architecture Showdown](docs/assets/bench-bf16-nvfp4-bitloom.jpg)
 
@@ -180,28 +198,17 @@ All **11 official `kuohao/*-BitLoom-*` repositories** are hosted on ModelScope. 
 | **Gemma 4 26B · `2× SM86 (EP=2, MTP=2)` & Accuracy** | **Silver**: **`845.8 B8` · `463.8K KV` · `KL 0.0364` · `29/29`** (`15.69 GiB`)<br/>**Gold**: **`832.3 B8` · `398.7K KV` · `KL 0.0326` · `29/29`** (`17.54 GiB`) | `818.1 B8` · `380.5K KV` · `28/29`<br/>W4A16 `KL 0.0828` / W4A4 `0.1473` | OOM (`48.1 > 40 GB`) | **Both Gold and fixed-width Silver beat NVFP4 across throughput, KV (`+21.9%`), accuracy (`2.27×–4.52×` lower KL), and `29/29 PASS` (3-arch `111/111 PASS`)** |
 | **Qwen3.5-4B · `1× SM120` & Exact Accuracy** *(Compact Dense)* | **Gold**: **`1,855 B8` · `18.6 ms TTFT` · `724K KV` · `KL 0.0166`** (`3.84 GiB`) | `1,717 B8` · `38.9 ms` · `639K`<br/>W4A4 `KL 0.1111` (`4.86 GiB`) | `915 B8` · `38.4 ms` · `501K` (`8.68 GiB`) | **Compact dense sweep over NVFP4: `+8.0%` B8, `2.09×` faster TTFT, `+13.4%` KV, `6.68×` lower KL, `-21.1%` smaller** |
 
----
-
-## 3. Architecture: Decompress in Registers, Zero HBM Writeback
+## Fused Inference Architecture & Documentation
 
 ![BitLoom Architecture](docs/assets/arch-bitloom.jpg)
 
-| BitLoom Tier / Component | Mechanism | Fidelity & Bitwidth | Engineering Guarantee |
-| :--- | :--- | :---: | :--- |
-| **BitLoom Diamond** *(Lossless / FP8 Ceiling)* | `bitmap_bf16` · `bitmap_fp8` · `qat_mxfp4` | `12.1` / `7.2` / `4.09 bpw` · **0-ULP / `31.8 dB`** | **Never double-quantizes ≤4-bit QAT**; protects sensitive layers (262K vocab, MTP/DFlash2 draft heads, critical MoE experts, native FP8 & Video DiT) |
-| **BitLoom Gold** *(Default Flagship)* | `Selectable E4M3 LUT5` (fixed-stride tiles + `256 B` SMEM codebook) | **`5.09–5.14 bpw`** · **`27.0–27.5 dB`** | Zero variable-length escape stream, zero `K`-padding waste; **decompressed in registers directly into BF16 / FP8 Tensor Cores with zero HBM writeback** |
-| **BitLoom Silver** *(MoE Compact Tier)* | `lut4_silver` (`64×8` E4M3 codebook, fixed-stride `N16×K64`) + Gold Dense/Shared MLP | **`4.34375 bpw` MoE** · **`KL 0.0364`** | Cuts Gemma 4 26B to `15.69 GiB` (`-1.85 GiB` vs Gold), zero `K=704` padding, **`+16.3%`–`+21.9%` KV headroom**; Dense & Shared MLP stay Gold |
-| **Precompiled Multi-Arch Runtime** | 7 Extensions / 30 Ops · `<2 ms` Probe · `Auto-KV=fill` | Multi-SM Fatbin (`SM80–120`) | Zero-spill kernels (`105/105` Gold + `69/69` Silver), auto BF16 vs A-FP8 prefill probe, automatic KV sizing, RAM→Optane PLE/Engram offload |
-
----
-
-## 4. Production Workloads & Technical Documentation
+> **Precompiled Multi-Arch Runtime Guarantee:** Ships **7 extensions / 30 ops** across `SM80–SM120` fatbins with zero stack frame and zero register spill (`105/105` Gold + `69/69` Silver kernels, up to `89.1%` SM86 DRAM bandwidth), `<2 ms` startup BF16 vs A-FP8 prefill probe, `Auto-KV=fill`, and RAM→Optane PLE/Engram tiered offload.
 
 ![BitLoom Production Workloads](docs/assets/scenarios-bitloom.jpg)
 
-| Production Workload | BitLoom Highlight | Specifications & Benchmark Archive |
+| Topic | BitLoom Highlight | Website, Specs & Benchmark Archive |
 | :--- | :--- | :--- |
-| **Dense, Looped & MoE Serving** | `Qwen4-35B-A3B` hits `228.4 B1` (`+36.4%` vs NVFP4) with `FULL` Graphs on `1× SM120` (`8/8 PASS`); `SenseNova-Loop-9B` sweeps NVFP4 (`643.3 B8` · `257.8 B1+DF2`); `Gemma 4 31B-it` (`20.55 GiB`) & `Gemma 4 26B` (`845.8 B8` / `463.8K KV`) verified on `2× SM86` | [Qwen4-35B FP8 PLE E2E](benchmarks/results/2026-12-17-qwen4-35b-a3b-fp8-ple-e2e-showdown.md) · [SenseNova-Loop-9B Acc](benchmarks/results/2026-12-16-sensenova-loop-9b-pack-accuracy.md) · [SenseNova-Loop-9B E2E](benchmarks/results/2026-12-16-sensenova-loop-9b-e2e-showdown.md) · [Gemma 4 31B](benchmarks/results/2026-12-16-gemma4-31b-gold-pack-verify.md) · [Gold 3-Arch](benchmarks/results/2026-12-15-lut5-sel-gold-e2e-3arch-showdown.md) · [MoE Silver E2E](benchmarks/results/2026-12-15-lut4-silver-gate3-e2e.md) |
-| **Format Math & Zero-Spill Kernels** | `lut5_sel` + `lut4_silver` + `bitmap_bf16` + `bitmap_fp8` + `qat_mxfp4` (`0 B` spill/stack across `SM80–SM120`, up to `89.1%` SM86 DRAM peak) | [Precision Matrix](docs/reference/quant-precision-matrix.md) · [Format Spec](docs/reference/format-spec.md) · [Math Audit](docs/reference/quant-math-audit-2026-12.md) · [Interactive Explainer](docs/explainers/quant-format.html) |
-| **Diamond 0-ULP QAT4 & Video DiT** | `DeepSeek-V4.1-Flash-1214` `475.2 → 447.8 GiB` (100% 0-ULP); `MiniMax-H3` DiT `40.1 → 0.72 GB` (`44.0 TFLOPS`) | [DeepSeek-V4.1-1214 Inventory](benchmarks/results/2026-12-17-deepseek-v41-flash-1214-diamond-inventory.md) · [QAT4 Benchmarks](benchmarks/results/2026-12-13-w080-qat-mxfp4-bench.md) · [DiT Extension](docs/reference/dit-extension.md) · [Speech Extension](docs/reference/speech-extension.md) · [Full Benchmark Index](benchmarks/README.md) |
-| **Auto-KV, Tiered Offload & Docker** | Automatic `Auto-KV=fill`, RAM→Optane PLE offload, precompiled 7-extension / 30-op multi-SM runtime image (`ghcr.io/zji996/vllm-bitloom:v0.35.0`) | [Docker Guide](docker/README.md) · [Auto-KV Sizing](docs/reference/auto-kv-sizing.md) · [RAM→Optane Cache](docs/reference/engram-and-cache-architecture.md) · [Open-Core & Design](docs/DESIGN.md) |
+| **Website & E2E Benchmarks** | `Qwen4-35B-A3B` hits `228.4 B1` (`+36.4%` vs NVFP4) with `FULL` Graphs on `1× SM120` (`8/8 PASS`); `SenseNova-Loop-9B` sweeps NVFP4; `Gemma 4 31B & 26B` verified on `2× SM86` | [Website](https://aiatechco.com/bitloom.html) · [Full Benchmark Index](benchmarks/README.md) · [Qwen4 FP8 PLE](benchmarks/results/2026-12-17-qwen4-35b-a3b-fp8-ple-e2e-showdown.md) · [SenseNova Acc](benchmarks/results/2026-12-16-sensenova-loop-9b-pack-accuracy.md) / [E2E](benchmarks/results/2026-12-16-sensenova-loop-9b-e2e-showdown.md) · [Gemma 4 31B](benchmarks/results/2026-12-16-gemma4-31b-gold-pack-verify.md) · [Gold 3-Arch](benchmarks/results/2026-12-15-lut5-sel-gold-e2e-3arch-showdown.md) · [MoE Silver E2E](benchmarks/results/2026-12-15-lut4-silver-gate3-e2e.md) |
+| **Format Spec & Math Audit** | `lut5_sel` + `lut4_silver` + `bitmap_bf16` + `bitmap_fp8` + `qat_mxfp4` (`0B` spill/stack fused kernels across `SM80–SM120`) | [Format Spec](docs/reference/format-spec.md) · [Precision Matrix](docs/reference/quant-precision-matrix.md) · [Math Audit](docs/reference/quant-math-audit-2026-12.md) · [Interactive Explainer](docs/explainers/quant-format.html) |
+| **Diamond QAT4 & Multimodal** | `DeepSeek-V4.1-Flash-1214` `475.2 → 447.8 GiB` (100% 0-ULP); `MiniMax-H3` DiT `40.1 → 0.72 GB` (`44.0 TFLOPS`) | [DeepSeek-V4.1-1214 Inventory](benchmarks/results/2026-12-17-deepseek-v41-flash-1214-diamond-inventory.md) · [QAT4 Benchmarks](benchmarks/results/2026-12-13-w080-qat-mxfp4-bench.md) · [DiT Extension](docs/reference/dit-extension.md) · [Speech Extension](docs/reference/speech-extension.md) |
+| **Docker & Open-Core Release** | Precompiled `ghcr.io/zji996/vllm-bitloom:v0.35.0`, `Auto-KV=fill`, RAM→Optane PLE offload, and Apache-2.0 Open-Core design | [Docker Guide](docker/README.md) · [Auto-KV Sizing](docs/reference/auto-kv-sizing.md) · [RAM→Optane Cache](docs/reference/engram-and-cache-architecture.md) · [Open-Core & Design](docs/DESIGN.md) |
